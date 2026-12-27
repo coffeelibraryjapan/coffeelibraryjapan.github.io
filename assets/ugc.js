@@ -209,6 +209,73 @@ const frBox = $('#fr'); if (frBox) new MutationObserver(() => decorateCards(frBo
 const art = $('article.bean');
 if (art) { const m = location.pathname.match(/beans\/([a-z]+-\d{3})\.html/); if (m) getDoc(fdoc(db, 'covers', m[1])).then(d => { const t = d.exists() && d.data().thumb; if (okPhoto(t)) { const f = el('figure', 'cover'); const im = el('img'); im.src = t; im.alt = (($('h1', art) || {}).textContent || '') + 'のパッケージ写真'; f.append(im, el('figcaption', null, 'みんなが撮ったパッケージ写真')); $('h1', art).after(f); } }).catch(() => {}); }
 
+/* ---- AIに相談して探す ---- */
+async function aiJSON(prompt, step) {
+  if (!ai) throw new Error('AIが使えません');
+  if (appCheck) { try { await timeout(getToken(appCheck), 20000, 'いたずら防止の確認'); } catch (e) { throw new Error('いたずら防止の確認に失敗：' + ((e && e.message) || e)); } }
+  const errs = [];
+  for (const m of MODELS) {
+    const t0 = Date.now();
+    const tick = setInterval(() => step && step(`AIが豆を選んでいます…（${Math.round((Date.now() - t0) / 1000)}秒）`), 1000);
+    try {
+      const model = getGenerativeModel(ai, { model: m, generationConfig: { responseMimeType: 'application/json', temperature: 0.4 } });
+      const r = await timeout(model.generateContent(prompt), 30000, 'AIの検索');
+      clearInterval(tick);
+      return JSON.parse(r.response.text().replace(/^```json|```$/g, '').trim());
+    } catch (e) {
+      clearInterval(tick);
+      const msg = String((e && e.message) || e);
+      errs.push(m + '：' + msg.slice(0, 80));
+      if (/40[13]|API key|PERMISSION|appCheck/i.test(msg)) break;
+    }
+  }
+  throw new Error(errs.join(' ／ '));
+}
+const GWN = { 1: '浅煎り', 2: '中煎り', 3: '深煎り' };
+const aiBox = $('#aisearch');
+if (aiBox) {
+  const form = $('form', aiBox), msg = $('.msg', aiBox), out = $('.airesults', aiBox), cm = $('.aicomment', aiBox);
+  aiBox.querySelectorAll('.chips button').forEach(b => b.onclick = () => { form.q.value = b.dataset.q; form.requestSubmit(); });
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const q = form.q.value.trim().slice(0, 300);
+    if (q.length < 3) return msg.textContent = '好みをもう少し詳しく書いてください。';
+    if (bad(q)) return msg.textContent = 'URLや一部の言葉は使えません。';
+    const btn = $('button[type=submit]', form); btn.disabled = true; out.replaceChildren(); cm.textContent = '';
+    msg.textContent = 'AIが豆を選んでいます…';
+    try {
+      const L = await catalog();
+      const list = L.map(c => [c.s, c.b, c.n, GWN[c.g], `酸${c.A}苦${c.B}コ${c.K}`, c.d ? 'デカフェ' : '', (c.y || ''), (c.f || '').slice(0, 30)].join('｜')).join('\n');
+      const prompt = `あなたはコーヒー豆選びの相談員です。次のお客さんの希望に合うコーヒー豆を、下の図鑑リストの中から3〜6個選んでください。リストにない豆は絶対に選ばないでください。
+お客さんの希望：「${q}」
+
+【図鑑リスト】（ID｜お店｜名前｜焙煎｜酸味・苦味・コク(1〜5)｜デカフェ｜価格｜味の説明）
+${list}
+
+次の形のJSONだけを返してください。
+{"comment": "希望をどう受け取って選んだかを、やさしい日本語で60文字以内",
+ "picks": [{"id": "図鑑リストのID", "why": "この豆を選んだ理由を40文字以内"}]}`;
+      const r = await aiJSON(prompt, t => msg.textContent = t);
+      const map = Object.fromEntries(L.map(c => [c.s, c]));
+      const picks = (Array.isArray(r.picks) ? r.picks : []).filter(p => map[p.id]).slice(0, 6);
+      if (!picks.length) { msg.textContent = '合う豆が見つかりませんでした。書き方を変えて、もう一度お試しください。'; btn.disabled = false; return; }
+      cm.textContent = typeof r.comment === 'string' ? r.comment.slice(0, 120) : '';
+      out.replaceChildren(...picks.map(p => {
+        const c = map[p.id]; const a = el('a', 'card'); a.href = ROOT + 'beans/' + c.s + '.html';
+        a.append(el('span', 'sh', c.b), el('strong', null, c.n));
+        const tg = el('span', 'tg'); tg.append(el('span', null, GWN[c.g])); if (c.d) tg.append(el('span', null, 'デカフェ')); a.append(tg);
+        const bs = el('div', 'bars'); bs.append(barEl('酸味', c.A), barEl('苦味', c.B), barEl('コク', c.K)); a.append(bs);
+        if (typeof p.why === 'string') a.append(el('p', 'why', '💡 ' + p.why.slice(0, 80)));
+        if (c.y) a.append(el('span', 'mt', c.y));
+        return a;
+      }));
+      msg.textContent = '';
+      decorateCards(out);
+    } catch (e) { msg.textContent = 'AIの検索が使えませんでした。（理由：' + String((e && e.message) || e).slice(0, 160) + '）'; }
+    btn.disabled = false;
+  });
+}
+
 /* ---- 豆カード ---- */
 const barEl = (l, v) => { const d = el('div', 'bar'); const i = el('i'); const b = el('b'); b.style.width = (v * 20) + '%'; i.append(b); d.append(el('span', null, l), i, el('em', null, ['とても控えめ', '控えめ', 'ほどよい', 'しっかり', 'とても強い'][v - 1])); return d; };
 function beanCard(c) {
