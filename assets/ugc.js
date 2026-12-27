@@ -10,7 +10,7 @@ const db = getFirestore(app);
 let ai = null;
 try { ai = getAI(app, { backend: new GoogleAIBackend() }); } catch (e) { ai = null; }
 const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
-const PROMPT = `この写真はコーヒー豆の袋・パッケージ・ラベル・値札のどれかです。写っている文字から、次のキーを持つJSONだけを返してください。
+const PROMPT = `これらの写真は、同じ1つのコーヒー豆の袋の表・裏・ラベル・値札などです。すべての写真の文字を合わせて読み取り、、次のキーを持つJSONだけを返してください。
 {"coffee": コーヒー豆の写真なら true、違えば false,
  "shop": お店・メーカー・ブランド名（文字列、わからなければ ""）,
  "name": 商品名・豆の名前（文字列）,
@@ -20,14 +20,14 @@ const PROMPT = `この写真はコーヒー豆の袋・パッケージ・ラベ�
  "price": 値段と容量（例 "200g 890円"、写っていなければ ""）,
  "A": 酸味 1〜5, "B": 苦味 1〜5, "K": コク 1〜5（袋に目安があればそれを使い、なければ焙煎度と説明から推定した整数）}
 写っていない情報を作り話で埋めないでください。`;
-async function readBag(dataUrl) {
+async function readBag(urls) {
   if (!ai) throw new Error('no-ai');
-  const b64 = dataUrl.split(',')[1];
+  const parts = urls.map(u => ({ inlineData: { data: u.split(',')[1], mimeType: 'image/jpeg' } }));
   let last;
   for (const m of MODELS) {
     try {
       const model = getGenerativeModel(ai, { model: m, generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } });
-      const r = await model.generateContent([PROMPT, { inlineData: { data: b64, mimeType: 'image/jpeg' } }]);
+      const r = await model.generateContent([PROMPT, ...parts]);
       const t = r.response.text().replace(/^```json|```$/g, '').trim();
       return JSON.parse(t);
     } catch (e) { last = e; if (!/not.?found|404|not supported|unsupported/i.test(String(e && e.message))) break; }
@@ -52,28 +52,33 @@ async function shrink(file) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ng; i.src = url; });
-    let w = img.naturalWidth, h = img.naturalHeight, m = 800;
+    let w = img.naturalWidth, h = img.naturalHeight, m = 720;
     if (w > m || h > m) { const r = Math.min(m / w, m / h); w = Math.round(w * r); h = Math.round(h * r); }
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     c.getContext('2d').drawImage(img, 0, 0, w, h);
-    for (const q of [0.75, 0.6, 0.45, 0.3]) { const d = c.toDataURL('image/jpeg', q); if (d.length < 200000) return d; }
+    for (const q of [0.72, 0.58, 0.45, 0.32]) { const d = c.toDataURL('image/jpeg', q); if (d.length < 150000) return d; }
     return null;
   } finally { URL.revokeObjectURL(url); }
 }
 
 function photoField(form, onReady) {
   const inp = $('input[type=file]', form), pv = $('.pv', form);
-  let data = null;
+  let list = [];
   inp.addEventListener('change', async () => {
-    data = null; pv.replaceChildren();
-    const f = inp.files && inp.files[0]; if (!f) return;
-    pv.textContent = '写真を準備しています…';
-    try { data = await shrink(f); } catch (e) { data = null; }
+    list = []; pv.replaceChildren();
+    const files = [...(inp.files || [])].slice(0, 5); if (!files.length) return;
+    pv.append(el('p', 'note', (inp.files.length > 5 ? '写真は5枚までです。最初の5枚を使います。' : '') + '写真を準備しています…'));
+    for (const f of files) { try { const d = await shrink(f); if (d) list.push(d); } catch (e) {} }
     pv.replaceChildren();
-    if (data) { const i = el('img'); i.src = data; i.alt = '投稿する写真'; pv.append(i); if (onReady) onReady(data); } else pv.textContent = 'この写真は使えませんでした。別の写真を選んでください。';
+    list.forEach((d, i) => { const im = el('img'); im.src = d; im.alt = `投稿する写真${i + 1}`; pv.append(im); });
+    if (!list.length) pv.append(el('p', 'note', 'この写真は使えませんでした。別の写真を選んでください。'));
+    else if (onReady) onReady(list);
   });
-  return { get: () => data, reset: () => { data = null; inp.value = ''; pv.replaceChildren(); } };
+  return { get: () => list, reset: () => { list = []; inp.value = ''; pv.replaceChildren(); } };
 }
+
+const photosOf = r => (Array.isArray(r.photos) ? r.photos : (r.photo ? [r.photo] : [])).filter(okPhoto).slice(0, 5);
+function gallery(r, alt) { const g = el('div', 'gal'); photosOf(r).forEach((p, i) => { const im = el('img'); im.src = p; im.alt = `${alt}の写真${i + 1}`; im.loading = 'lazy'; g.append(im); }); return g; }
 
 function reviewItem(r, withBean) {
   const li = el('li', 'rvi');
@@ -82,7 +87,7 @@ function reviewItem(r, withBean) {
   li.append(top);
   if (withBean && r.beanName) { const a = el('a', 'rvb', r.beanName); a.href = `beans/${r.bean}.html`; li.append(a); }
   li.append(el('p', null, r.text));
-  if (okPhoto(r.photo)) { const i = el('img', 'rvp'); i.src = r.photo; i.alt = (r.beanName || '') + 'の写真'; i.loading = 'lazy'; li.append(i); }
+  if (photosOf(r).length) li.append(gallery(r, r.beanName || '口コミ'));
   return li;
 }
 
@@ -110,7 +115,7 @@ if (box) {
     if (bad(text) || bad(name)) return msg.textContent = 'URLや一部の言葉は書き込めません。';
     if (wait()) return msg.textContent = '続けての投稿は30秒ほど待ってからお願いします。';
     const doc = { bean, beanName, name: name || '名無しさん', stars: st, text, at: serverTimestamp() };
-    const p = ph.get(); if (p) doc.photo = p;
+    const p = ph.get(); if (p.length) doc.photos = p;
     const btn = $('button', form); btn.disabled = true; msg.textContent = '送信中…';
     try { await addDoc(collection(db, 'reviews'), doc); mark(); form.reset(); ph.reset(); msg.textContent = '投稿しました。ありがとうございます！'; load(); }
     catch (e) { msg.textContent = errMsg(e); }
@@ -134,6 +139,7 @@ if (cb) {
   const list = $('.cblist', cb), form = $('form', cb), msg = $('.msg', cb), ai_st = $('.aist', cb);
   const lv = n => Math.min(5, Math.max(1, Math.round(+n) || 3));
   const ph = photoField(form, async data => {
+    if (!ai) return;
     ai_st.textContent = '写真から豆の情報を読み取っています…（10秒ほど）';
     try {
       const r = await readBag(data);
@@ -156,7 +162,7 @@ if (cb) {
       if (!L.length) return list.replaceChildren(el('p', 'note', 'まだ投稿はありません。図鑑にない豆を、最初に追加してみませんか？'));
       list.replaceChildren(...L.map(c => {
         const a = el('div', 'card');
-        if (okPhoto(c.photo)) { const i = el('img', 'cbp'); i.src = c.photo; i.alt = c.name + 'の写真'; i.loading = 'lazy'; a.append(i); }
+        if (photosOf(c).length) a.append(gallery(c, c.name));
         a.append(el('span', 'sh', c.shop), el('strong', null, c.name));
         const tg = el('span', 'tg'); tg.append(el('span', null, GW[c.roast] || '焙煎度不明')); if (c.origin) tg.append(el('span', null, c.origin)); a.append(tg);
         const bs = el('div', 'bars'); bs.append(bar('酸味', c.A), bar('苦味', c.B), bar('コク', c.K)); a.append(bs);
@@ -173,7 +179,7 @@ if (cb) {
     if (!d.shop || !d.name) return msg.textContent = 'お店と豆の名前を入れてください。';
     if ([d.shop, d.name, d.origin, d.flavor, d.price, d.by].some(bad)) return msg.textContent = 'URLや一部の言葉は書き込めません。';
     if (wait()) return msg.textContent = '続けての投稿は30秒ほど待ってからお願いします。';
-    const p = ph.get(); if (p) d.photo = p;
+    const p = ph.get(); if (p.length) d.photos = p;
     const btn = $('button', form); btn.disabled = true; msg.textContent = '送信中…';
     try { await addDoc(collection(db, 'beans'), d); mark(); form.reset(); ph.reset(); msg.textContent = '追加しました。ありがとうございます！'; load(); }
     catch (e) { msg.textContent = errMsg(e); }

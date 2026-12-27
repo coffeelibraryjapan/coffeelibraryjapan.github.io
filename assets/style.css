@@ -131,3 +131,4 @@ input[type=range]{width:100%;accent-color:var(--acc);height:36px}
 .msg{margin:0;font-size:14px;color:var(--acc);min-height:1.4em}
 @media (max-width:600px){.ugcf .row{grid-template-columns:1fr}}
 .aibox{background:var(--soft);border-radius:14px;padding:14px;font-weight:700;color:var(--ink)!important}
+.gal{display:flex;gap:6px;overflow-x:auto;margin-top:6px}.gal img{height:140px;width:auto;max-width:none;border-radius:10px;flex:none}.pv{display:flex;gap:6px;flex-wrap:wrap}.pv img{max-width:96px!important}.aibox small{font-weight:400;color:var(--mute)}
