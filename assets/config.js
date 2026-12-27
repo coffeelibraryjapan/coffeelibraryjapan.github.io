@@ -7,7 +7,7 @@
 */
 window.AFF = {
   amazonTag: 'coffeezukan-22',
-  rakutenId: ''
+  rakutenId: '5b8aa3b9.c86c9607.5b8aa3ba.0f43e82c'
 };
 
 /* ===== 口コミ機能（Firebase）の設定 ===== */
