@@ -1,10 +1,39 @@
 /* みんなの口コミ・豆の投稿（Firebase Firestore） */
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getFirestore, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
+import { getAI, getGenerativeModel, GoogleAIBackend } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
+import { getFirestore, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 const cfg = (window.FB || {});
 if (!cfg.projectId) throw new Error('Firebaseの設定がありません');
-const db = getFirestore(initializeApp(cfg));
+const app = initializeApp(cfg);
+const db = getFirestore(app);
+let ai = null;
+try { ai = getAI(app, { backend: new GoogleAIBackend() }); } catch (e) { ai = null; }
+const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
+const PROMPT = `この写真はコーヒー豆の袋・パッケージ・ラベル・値札のどれかです。写っている文字から、次のキーを持つJSONだけを返してください。
+{"coffee": コーヒー豆の写真なら true、違えば false,
+ "shop": お店・メーカー・ブランド名（文字列、わからなければ ""）,
+ "name": 商品名・豆の名前（文字列）,
+ "roast": 焙煎度 1=浅煎り 2=中煎り 3=深煎り（整数。書いてなければ商品の説明から推定）,
+ "origin": 産地（例 "ブラジル・コロンビア"、わからなければ ""）,
+ "flavor": 味や香りの説明を40文字以内で（袋の説明をもとに自分の言葉で要約）,
+ "price": 値段と容量（例 "200g 890円"、写っていなければ ""）,
+ "A": 酸味 1〜5, "B": 苦味 1〜5, "K": コク 1〜5（袋に目安があればそれを使い、なければ焙煎度と説明から推定した整数）}
+写っていない情報を作り話で埋めないでください。`;
+async function readBag(dataUrl) {
+  if (!ai) throw new Error('no-ai');
+  const b64 = dataUrl.split(',')[1];
+  let last;
+  for (const m of MODELS) {
+    try {
+      const model = getGenerativeModel(ai, { model: m, generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } });
+      const r = await model.generateContent([PROMPT, { inlineData: { data: b64, mimeType: 'image/jpeg' } }]);
+      const t = r.response.text().replace(/^```json|```$/g, '').trim();
+      return JSON.parse(t);
+    } catch (e) { last = e; if (!/not.?found|404|not supported|unsupported/i.test(String(e && e.message))) break; }
+  }
+  throw last;
+}
 
 const NG = ['死ね', '殺す', 'しね', 'ころす', 'セックス', 'エロ', '出会い', '副業で月', '稼げる', 'LINE追加', 'ライン追加'];
 const GW = { 1: '浅煎り', 2: '中煎り', 3: '深煎り' };
@@ -32,7 +61,7 @@ async function shrink(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-function photoField(form) {
+function photoField(form, onReady) {
   const inp = $('input[type=file]', form), pv = $('.pv', form);
   let data = null;
   inp.addEventListener('change', async () => {
@@ -41,7 +70,7 @@ function photoField(form) {
     pv.textContent = '写真を準備しています…';
     try { data = await shrink(f); } catch (e) { data = null; }
     pv.replaceChildren();
-    if (data) { const i = el('img'); i.src = data; i.alt = '投稿する写真'; pv.append(i); } else pv.textContent = 'この写真は使えませんでした。別の写真を選んでください。';
+    if (data) { const i = el('img'); i.src = data; i.alt = '投稿する写真'; pv.append(i); if (onReady) onReady(data); } else pv.textContent = 'この写真は使えませんでした。別の写真を選んでください。';
   });
   return { get: () => data, reset: () => { data = null; inp.value = ''; pv.replaceChildren(); } };
 }
@@ -102,8 +131,22 @@ if (latest) {
 /* ---- みんなが追加した豆 ---- */
 const cb = $('#community');
 if (cb) {
-  const list = $('.cblist', cb), form = $('form', cb), msg = $('.msg', cb);
-  const ph = photoField(form);
+  const list = $('.cblist', cb), form = $('form', cb), msg = $('.msg', cb), ai_st = $('.aist', cb);
+  const lv = n => Math.min(5, Math.max(1, Math.round(+n) || 3));
+  const ph = photoField(form, async data => {
+    ai_st.textContent = '写真から豆の情報を読み取っています…（10秒ほど）';
+    try {
+      const r = await readBag(data);
+      if (r.coffee === false) { ai_st.textContent = 'コーヒー豆の袋が見つかりませんでした。文字がはっきり写った写真を選ぶか、手で入力してください。'; return; }
+      const put = (k, v, max) => { if (v != null && String(v).trim() && !bad(String(v))) form[k].value = String(v).trim().slice(0, max); };
+      put('shop', r.shop, 40); put('name', r.name, 60); put('origin', r.origin, 60); put('flavor', r.flavor, 200); put('price', r.price, 30);
+      if ([1, 2, 3].includes(+r.roast)) form.roast.value = String(+r.roast);
+      form.A.value = String(lv(r.A)); form.B.value = String(lv(r.B)); form.K.value = String(lv(r.K));
+      ai_st.textContent = '読み取りました！内容を確認して、違うところは直してから「追加する」を押してください。';
+    } catch (e) {
+      ai_st.textContent = '自動の読み取りが使えませんでした。お手数ですが手で入力してください。';
+    }
+  });
   const bar = (l, v) => { const d = el('div', 'bar'); const i = el('i'); const b = el('b'); b.style.width = (v * 20) + '%'; i.append(b); d.append(el('span', null, l), i, el('em', null, ['とても控えめ', '控えめ', 'ほどよい', 'しっかり', 'とても強い'][v - 1])); return d; };
   async function load() {
     list.replaceChildren(el('p', 'note', '読み込み中…'));
