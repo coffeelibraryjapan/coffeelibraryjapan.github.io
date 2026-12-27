@@ -225,8 +225,8 @@ function beanCard(c) {
 }
 const lb = $('#latestBeans');
 if (lb) {
-  getDocs(query(collection(db, 'beans'), orderBy('at', 'desc'), limit(6))).then(snap => {
-    const L = snap.docs.map(d => d.data());
+  getDocs(query(collection(db, 'beans'), orderBy('at', 'desc'), limit(40))).then(snap => {
+    const L = snap.docs.map(d => d.data()).filter(c => !c.match).slice(0, 6);
     lb.replaceChildren(...(L.length ? L.map(beanCard) : [el('p', 'note', 'まだ登録はありません。最初の1つを登録してみませんか？')]));
     const cnt = $('#ugcCount'); if (cnt && L.length) cnt.textContent = '';
   }).catch(() => lb.replaceChildren(el('p', 'note', '読み込めませんでした。')));
@@ -245,7 +245,7 @@ if (cb) {
     const lab = el('label', 'mchk'); const cb2 = el('input'); cb2.type = 'checkbox'; cb2.checked = true;
     cb2.onchange = () => matchSlug = cb2.checked ? c.s : '';
     const a = el('a', null, `${c.b}／${c.n}`); a.href = ROOT + 'beans/' + c.s + '.html'; a.target = '_blank';
-    lab.append(cb2, el('span', null, '図鑑の '), a, el('span', null, ' と同じ豆として、そのページにも写真を載せる'));
+    lab.append(cb2, el('span', null, '図鑑の '), a, el('span', null, ' と同じ豆なので、写真をその豆のページに載せる（みんなの登録一覧には出ません）'));
     mbox.append(lab); mbox.hidden = false; matchSlug = c.s;
   }
   const ph = photoField(form, async data => {
@@ -262,7 +262,7 @@ if (cb) {
       coverIdx = Number.isInteger(+r.cover) && +r.cover >= 0 && +r.cover < data.length ? +r.cover : -1;
       const hit = L.find(c => c.s === r.match);
       setMatch(hit || null);
-      ai_st.textContent = hit ? `読み取りました！図鑑の「${hit.b}／${hit.n}」と同じ豆のようです。写真はその豆のページにも載ります。内容を確認して「登録する」を押してください。` : '読み取りました！内容を確認して、違うところは直してから「登録する」を押してください。';
+      ai_st.textContent = hit ? `読み取りました！図鑑の「${hit.b}／${hit.n}」と同じ豆のようです。写真はその豆のページに載ります。内容を確認して「登録する」を押してください。` : '読み取りました！内容を確認して、違うところは直してから「登録する」を押してください。';
     } catch (e) {
       ai_st.textContent = '自動の読み取りが使えませんでした。お手数ですが手で入力してください。（理由：' + String((e && e.message) || e).replace(/^FirebaseError:\s*/, '').slice(0, 220) + '）';
     }
@@ -272,7 +272,7 @@ if (cb) {
     list.replaceChildren(el('p', 'note', '読み込み中…'));
     try {
       const snap = await getDocs(query(collection(db, 'beans'), orderBy('at', 'desc'), limit(200)));
-      const L = snap.docs.map(d => d.data());
+      const L = snap.docs.map(d => d.data()).filter(c => !c.match);
       if (!L.length) return list.replaceChildren(el('p', 'note', 'まだ登録はありません。図鑑にない豆を、最初に登録してみませんか？'));
       list.replaceChildren(...L.map(beanCard));
     } catch (e) { list.replaceChildren(el('p', 'note', '読み込めませんでした。')); }
@@ -291,7 +291,7 @@ if (cb) {
     const coverSrc = matchSlug && coverIdx >= 0 ? (d.photos || [])[coverIdx] : null, coverFor = matchSlug;
     try { await addDoc(collection(db, 'beans'), d);
       if (coverSrc) { try { const t = await thumbOf(coverSrc); await setDoc(fdoc(db, 'covers', coverFor), { thumb: t, at: serverTimestamp() }); } catch (e) {} }
-      mark(); form.reset(); ph.reset(); setMatch(null); coverIdx = -1; msg.textContent = '登録しました。ありがとうございます！'; load(); }
+      mark(); form.reset(); ph.reset(); setMatch(null); coverIdx = -1; if (coverFor) { msg.replaceChildren(el('span', null, '登録しました。ありがとうございます！ '), Object.assign(el('a', null, 'その豆のページで見る →'), { href: ROOT + 'beans/' + coverFor + '.html' })); } else msg.textContent = '登録しました。ありがとうございます！'; load(); }
     catch (e) { msg.textContent = errMsg(e); }
     btn.disabled = false;
   });
