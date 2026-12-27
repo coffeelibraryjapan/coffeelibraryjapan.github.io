@@ -320,19 +320,21 @@ async function stationsOf(pi) {
 const kmOf = (a, b, c, d) => { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * 6371; };
 async function cafesNear(la, lo, rad) {
   const k = `cf${la},${lo},${rad}`; const c = ss.get(k); if (c) return c;
-  const E = await overpass(`[out:json][timeout:30];(nwr(around:${rad},${la},${lo})[amenity=cafe][name];nwr(around:${rad},${la},${lo})[shop=coffee][name];);out center tags;`);
-  const L = E.map(x => { const t = x.tags || {}, y = x.lat ?? (x.center && x.center.lat), z = x.lon ?? (x.center && x.center.lon); const nm = t['name:ja'] || t.name; const br = t['branch:ja'] || t.branch || ''; return { n: nm + (br && !nm.includes(br) ? ' ' + br : ''), b: t['brand:ja'] || t.brand || '', k: t.shop === 'coffee' ? '豆の販売店' : 'カフェ', d: y ? kmOf(la, lo, y, z) : 9 }; })
+  const A = `around:${rad},${la},${lo}`, NM = '珈琲|コーヒー|カフェ|喫茶|焙煎|ロースター|[Cc][Oo][Ff][Ff][Ee][Ee]|[Cc][Aa][Ff][EeÉé]|[Rr][Oo][Aa][Ss][Tt]|[Ee]spresso|[Bb]arista';
+  const E = await overpass(`[out:json][timeout:40];(nwr(${A})[amenity=cafe];nwr(${A})[shop=coffee];nwr(${A})[shop=tea];nwr(${A})[craft=coffee_roaster];nwr(${A})[cuisine~"coffee"];nwr(${A})[name~"${NM}"][shop];nwr(${A})[name~"${NM}"][amenity];);out center tags;`, 45000);
+  const L = E.map(x => { const t = x.tags || {}, y = x.lat ?? (x.center && x.center.lat), z = x.lon ?? (x.center && x.center.lon); const nm = t['name:ja'] || t.name || t['brand:ja'] || t.brand || ''; const br = t['branch:ja'] || t.branch || ''; return { n: nm + (br && !nm.includes(br) ? ' ' + br : ''), b: t['brand:ja'] || t.brand || '', k: t.shop === 'coffee' || t.craft === 'coffee_roaster' ? '豆の販売店' : t.amenity === 'cafe' ? 'カフェ' : t.shop === 'tea' ? 'お茶・コーヒー' : '喫茶・その他', d: y ? kmOf(la, lo, y, z) : 9 }; })
     .filter(x => x.n).sort((a, b) => a.d - b.d);
-  const seen = new Set(); const U = L.filter(x => seen.has(x.n) ? false : (seen.add(x.n), true)).slice(0, 80);
+  const seen = new Set(); const U = L.filter(x => seen.has(x.n) ? false : (seen.add(x.n), true)).slice(0, 150);
   ss.set(k, U); return U;
 }
 function shopPicker(form) {
   const shop = form.shop; if (!shop) return;
-  const box = el('details', 'shoppick'); box.append(el('summary', null, '📍 地域からお店を選ぶ（都道府県 → 駅）'));
+  const box = el('details', 'shoppick'); box.append(el('summary', null, '📍 地域からお店を選ぶ（都道府県 → 駅・店名）'));
   const row = el('div', 'sprow');
   const ps = el('select'); ps.setAttribute('aria-label', '都道府県'); ps.append(new Option('都道府県を選ぶ', '')); PREFS.forEach((p, i) => ps.append(new Option(p, i)));
   const si = el('input'); si.type = 'search'; si.placeholder = '駅名（例：渋谷）'; si.disabled = true; si.setAttribute('aria-label', '駅名'); si.setAttribute('autocomplete', 'off');
   row.append(ps, si); box.append(row);
+  const nrow = el('div', 'sprow nrow'); const ni = el('input'); ni.type = 'search'; ni.placeholder = '店名で探す（例：丸山珈琲）'; ni.disabled = true; ni.setAttribute('aria-label', '店名で探す'); const nb = el('button', 'chip', '探す'); nb.type = 'button'; nb.disabled = true; nrow.append(ni, nb); box.append(nrow);
   const sl = el('div', 'stlist'), st = el('p', 'note'), res = el('div', 'cflist');
   box.append(st, sl, res, Object.assign(el('p', 'osm'), { innerHTML: '地図データ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>（載っていないお店は下の欄に手入力してください）' }));
   shop.closest('label').before(box);
@@ -340,6 +342,7 @@ function shopPicker(form) {
   ps.onchange = async () => {
     [...ps.options].forEach(o => o.defaultSelected = o.selected);
     si.value = ''; sl.replaceChildren(); res.replaceChildren(); S = []; form.dataset.area = '';
+    ni.disabled = nb.disabled = ps.value === '';
     if (ps.value === '') { si.disabled = true; return; }
     si.disabled = true; st.textContent = '駅の一覧を読み込み中…（10秒ほどかかることがあります）';
     try { S = await stationsOf(+ps.value); st.textContent = `${S.length}駅。駅名を入れてください。`; si.disabled = false; si.focus(); }
@@ -351,12 +354,26 @@ function shopPicker(form) {
     if (!H.length) { sl.append(el('p', 'note', '見つかりません。別の書き方で試してください。')); return; }
     H.forEach(s => { const b = el('button', 'chip', s.n + '駅'); b.type = 'button'; if (s.op) b.title = s.op; b.onclick = () => pickSt(s); sl.append(b); });
   };
+  const byName = async () => {
+    const q = ni.value.trim(); if (q.length < 2 || ps.value === '') return;
+    const qq = q.replace(/[\\^$.|?*+()\[\]{}"]/g, '');
+    res.replaceChildren(el('p', 'note', `「${q}」を${PREFS[+ps.value]}で探しています…`)); form.dataset.area = PREFS[+ps.value];
+    try {
+      const iso = 'JP-' + String(+ps.value + 1).padStart(2, '0');
+      const E = await overpass(`[out:json][timeout:40];area["ISO3166-2"="${iso}"]->.a;(nwr(area.a)[name~"${qq}",i][amenity];nwr(area.a)[name~"${qq}",i][shop];nwr(area.a)[brand~"${qq}",i][amenity];);out center tags 60;`, 45000);
+      const seen = new Set(); const L = E.map(x => { const t = x.tags || {}; const nm = (t['name:ja'] || t.name || t.brand || ''); const br = t['branch:ja'] || t.branch || ''; return { n: nm + (br && !nm.includes(br) ? ' ' + br : ''), k: [t['addr:city'], t['addr:quarter'] || t['addr:suburb']].filter(Boolean).join('') || (t.amenity === 'cafe' ? 'カフェ' : 'お店'), d: -1 }; }).filter(x => x.n && !seen.has(x.n) && seen.add(x.n));
+      res.replaceChildren(el('p', 'sub', `「${q}」の検索結果（${L.length}件）`));
+      if (!L.length) res.append(el('p', 'note', '見つかりませんでした。下の欄に手入力してください。'));
+      L.forEach(x => res.append(cfBtn(x)));
+    } catch (e) { res.replaceChildren(el('p', 'note', '検索できませんでした。時間をおいてもう一度お試しください。')); }
+  };
+  nb.onclick = byName; ni.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); byName(); } });
   async function pickSt(s) {
     si.defaultValue = s.n; const cur = el('button', 'chip on', s.n + '駅 ↻'); cur.type = 'button'; cur.title = 'もう一度探す'; cur.onclick = () => pickSt(s); sl.replaceChildren(cur); res.replaceChildren(el('p', 'note', `${s.n}駅の近くのお店を探しています…`));
     const area = (PREFS[+ps.value] + ' ' + s.n + '駅').slice(0, 40); form.dataset.area = area;
     let U = [], mine = [];
     try { const q = await getDocs(query(collection(db, 'beans'), where('area', '==', area), limit(100))); const seen = new Set(); q.docs.forEach(d => { const x = d.data(); if (x.shop && !seen.has(x.shop)) { seen.add(x.shop); mine.push(x.shop); } }); } catch (e) {}
-    try { U = await cafesNear(s.la, s.lo, 800); if (U.length < 5) U = await cafesNear(s.la, s.lo, 1600); } catch (e) { res.replaceChildren(el('p', 'note', 'お店を読み込めませんでした。時間をおいてもう一度押すか、下の欄に手入力してください。')); return; }
+    try { U = await cafesNear(s.la, s.lo, 1000); if (U.length < 12) U = await cafesNear(s.la, s.lo, 2000); } catch (e) { res.replaceChildren(el('p', 'note', 'お店を読み込めませんでした。時間をおいてもう一度押すか、下の欄に手入力してください。')); return; }
     res.replaceChildren();
     if (mine.length) { res.append(el('p', 'sub', 'みんなが登録したお店')); mine.forEach(n => res.append(cfBtn({ n, k: '登録済み', d: -1 }))); }
     res.append(el('p', 'sub', `${s.n}駅の近く（${U.length}件・近い順）`));
