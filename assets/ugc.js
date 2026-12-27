@@ -9,7 +9,7 @@ const app = initializeApp(cfg);
 const db = getFirestore(app);
 let ai = null;
 try { ai = getAI(app, { backend: new GoogleAIBackend() }); } catch (e) { ai = null; }
-const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
+const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 const PROMPT = `これらの写真は、同じ1つのコーヒー豆の袋の表・裏・ラベル・値札などです。すべての写真の文字を合わせて読み取り、、次のキーを持つJSONだけを返してください。
 {"coffee": コーヒー豆の写真なら true、違えば false,
  "shop": お店・メーカー・ブランド名（文字列、わからなければ ""）,
@@ -30,7 +30,7 @@ async function readBag(urls) {
       const r = await model.generateContent([PROMPT, ...parts]);
       const t = r.response.text().replace(/^```json|```$/g, '').trim();
       return JSON.parse(t);
-    } catch (e) { last = e; if (!/not.?found|404|not supported|unsupported/i.test(String(e && e.message))) break; }
+    } catch (e) { last = e; if (/40[13]|API key|PERMISSION|disabled|has not been used/i.test(String(e && e.message))) break; }
   }
   throw last;
 }
@@ -152,7 +152,7 @@ if (cb) {
       form.A.value = String(lv(r.A)); form.B.value = String(lv(r.B)); form.K.value = String(lv(r.K));
       ai_st.textContent = '読み取りました！内容を確認して、違うところは直してから「追加する」を押してください。';
     } catch (e) {
-      ai_st.textContent = '自動の読み取りが使えませんでした。お手数ですが手で入力してください。（理由：' + String((e && (e.code || e.message)) || e).slice(0, 160) + '）';
+      ai_st.textContent = '自動の読み取りが使えませんでした。お手数ですが手で入力してください。（理由：' + String((e && e.message) || e).replace(/^FirebaseError:\s*/, '').slice(0, 220) + '）';
     }
   });
   const bar = (l, v) => { const d = el('div', 'bar'); const i = el('i'); const b = el('b'); b.style.width = (v * 20) + '%'; i.append(b); d.append(el('span', null, l), i, el('em', null, ['とても控えめ', '控えめ', 'ほどよい', 'しっかり', 'とても強い'][v - 1])); return d; };
