@@ -156,3 +156,9 @@ body.comm .fab{display:none}
 .stabs a small{display:block;font-weight:400;font-size:11px;color:var(--mute)}
 .stype{margin:22px 0 10px;scroll-margin-top:80px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .stype span{font-size:13px;font-weight:400;color:var(--mute)}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.toc a{background:var(--card);border-radius:999px;padding:6px 12px;font-size:14px;text-decoration:none;color:inherit;box-shadow:0 1px 2px rgba(60,40,25,.08)}
+.tool{background:var(--card);border-radius:18px;padding:16px 18px;margin:18px 0;scroll-margin-top:80px}
+.tool h2{margin-top:0}.tool h3{font-size:15px;margin:10px 0 4px}
+.btn.ali{background:#e43225;color:#fff}
+.btn.ali small{color:#fff;border-color:rgba(255,255,255,.7)}
