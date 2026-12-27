@@ -6,7 +6,7 @@
    rakutenId : 楽天アフィリエイトの「アフィリエイトID」（例：1a2b3c4d.5e6f7g8h.1a2b3c4e.5f6g7h8i）
 */
 window.AFF = {
-  amazonTag: '',
+  amazonTag: 'coffeezukan-22',
   rakutenId: ''
 };
 
