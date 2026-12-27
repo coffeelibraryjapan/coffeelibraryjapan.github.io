@@ -196,11 +196,16 @@ const slot = uid => { const s = el('span', 'rkslot'); if (UIDOK(uid)) s.dataset.
 
 /* 投稿（ランク対応のルールが未設定でも投稿できるようにする） */
 async function postDoc(coll, d) {
-  if (!RANK_OFF) {
-    try { return await addDoc(collection(db, coll), { ...d, uid: ME }); }
-    catch (e) { if (!(e && e.code === 'permission-denied')) throw e; RANK_OFF = true; }
+  const den = e => e && e.code === 'permission-denied';
+  const tries = [];
+  if (!RANK_OFF) tries.push({ ...d, uid: ME });
+  if ('area' in d) { const x = { ...d }; delete x.area; if (!RANK_OFF) tries.push({ ...x, uid: ME }); tries.push(x); } else tries.push(d);
+  let last;
+  for (const t of tries) {
+    try { const r = await addDoc(collection(db, coll), t); if (!('uid' in t)) RANK_OFF = true; return r; }
+    catch (e) { if (!den(e)) throw e; last = e; }
   }
-  return await addDoc(collection(db, coll), d);
+  throw last;
 }
 async function award(ref, o) {
   if (RANK_OFF) return null;
@@ -287,6 +292,83 @@ function ptPreview(form, kind, extra) {
   const up = () => { if (RANK_OFF) { p.hidden = true; return; } const ph = form.querySelectorAll('.pv img').length > 0; const c = calcPt({ kind, photo: ph, pioneer: extra && extra.pioneer && extra.pioneer() }); p.replaceChildren(el('span', null, 'この投稿で '), el('b', null, `+${c.pt}pt`), el('span', null, ph ? '' : '（写真を付けると +1pt）')); };
   form.addEventListener('input', up); new MutationObserver(up).observe($('.pv', form), { childList: true, subtree: true }); up(); setTimeout(up, 3000);
   return up;
+}
+
+
+/* ===== 地域からお店を選ぶ（OpenStreetMap） ===== */
+const PREFS = '北海道,青森県,岩手県,宮城県,秋田県,山形県,福島県,茨城県,栃木県,群馬県,埼玉県,千葉県,東京都,神奈川県,新潟県,富山県,石川県,福井県,山梨県,長野県,岐阜県,静岡県,愛知県,三重県,滋賀県,京都府,大阪府,兵庫県,奈良県,和歌山県,鳥取県,島根県,岡山県,広島県,山口県,徳島県,香川県,愛媛県,高知県,福岡県,佐賀県,長崎県,熊本県,大分県,宮崎県,鹿児島県,沖縄県'.split(',');
+const OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+async function overpass(q, ms = 30000) {
+  let last;
+  for (const u of OVP) {
+    try { const r = await timeout(fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }), ms, '地図データの読み込み');
+      if (!r.ok) { last = new Error('HTTP ' + r.status); continue; } return (await r.json()).elements || []; }
+    catch (e) { last = e; }
+  }
+  throw last || new Error('overpass');
+}
+const ss = { get: k => { try { return JSON.parse(sessionStorage.getItem(k)); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+async function stationsOf(pi) {
+  const k = 'st' + pi; const c = ss.get(k); if (c) return c;
+  const iso = 'JP-' + String(pi + 1).padStart(2, '0');
+  const E = await overpass(`[out:json][timeout:60];area["ISO3166-2"="${iso}"]->.a;node(area.a)[railway=station][name];out body qt;`, 65000);
+  const M = new Map();
+  E.forEach(n => { const nm = (n.tags.name || '').replace(/駅$/, ''); if (!nm) return; const m = M.get(nm) || { n: nm, la: 0, lo: 0, c: 0, op: new Set() }; m.la += n.lat; m.lo += n.lon; m.c++; if (n.tags.operator) m.op.add(n.tags.operator); M.set(nm, m); });
+  const L = [...M.values()].map(m => ({ n: m.n, la: +(m.la / m.c).toFixed(5), lo: +(m.lo / m.c).toFixed(5), op: [...m.op].slice(0, 2).join('・') })).sort((a, b) => a.n.localeCompare(b.n, 'ja'));
+  ss.set(k, L); return L;
+}
+const kmOf = (a, b, c, d) => { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * 6371; };
+async function cafesNear(la, lo, rad) {
+  const k = `cf${la},${lo},${rad}`; const c = ss.get(k); if (c) return c;
+  const E = await overpass(`[out:json][timeout:30];(nwr(around:${rad},${la},${lo})[amenity=cafe][name];nwr(around:${rad},${la},${lo})[shop=coffee][name];);out center tags;`);
+  const L = E.map(x => { const t = x.tags || {}, y = x.lat ?? (x.center && x.center.lat), z = x.lon ?? (x.center && x.center.lon); const nm = t['name:ja'] || t.name; const br = t['branch:ja'] || t.branch || ''; return { n: nm + (br && !nm.includes(br) ? ' ' + br : ''), b: t['brand:ja'] || t.brand || '', k: t.shop === 'coffee' ? '豆の販売店' : 'カフェ', d: y ? kmOf(la, lo, y, z) : 9 }; })
+    .filter(x => x.n).sort((a, b) => a.d - b.d);
+  const seen = new Set(); const U = L.filter(x => seen.has(x.n) ? false : (seen.add(x.n), true)).slice(0, 80);
+  ss.set(k, U); return U;
+}
+function shopPicker(form) {
+  const shop = form.shop; if (!shop) return;
+  const box = el('details', 'shoppick'); box.append(el('summary', null, '📍 地域からお店を選ぶ（都道府県 → 駅）'));
+  const row = el('div', 'sprow');
+  const ps = el('select'); ps.setAttribute('aria-label', '都道府県'); ps.append(new Option('都道府県を選ぶ', '')); PREFS.forEach((p, i) => ps.append(new Option(p, i)));
+  const si = el('input'); si.type = 'search'; si.placeholder = '駅名（例：渋谷）'; si.disabled = true; si.setAttribute('aria-label', '駅名'); si.setAttribute('autocomplete', 'off');
+  row.append(ps, si); box.append(row);
+  const sl = el('div', 'stlist'), st = el('p', 'note'), res = el('div', 'cflist');
+  box.append(st, sl, res, Object.assign(el('p', 'osm'), { innerHTML: '地図データ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>（載っていないお店は下の欄に手入力してください）' }));
+  shop.closest('label').before(box);
+  let S = [];
+  ps.onchange = async () => {
+    [...ps.options].forEach(o => o.defaultSelected = o.selected);
+    si.value = ''; sl.replaceChildren(); res.replaceChildren(); S = []; form.dataset.area = '';
+    if (ps.value === '') { si.disabled = true; return; }
+    si.disabled = true; st.textContent = '駅の一覧を読み込み中…（10秒ほどかかることがあります）';
+    try { S = await stationsOf(+ps.value); st.textContent = `${S.length}駅。駅名を入れてください。`; si.disabled = false; si.focus(); }
+    catch (e) { st.textContent = '駅の一覧を読み込めませんでした。少し時間をおいて、もう一度選んでください。'; }
+  };
+  si.oninput = () => {
+    const q = si.value.trim().replace(/駅$/, ''); sl.replaceChildren(); if (!q) return;
+    const H = S.filter(s => s.n.includes(q)).sort((a, b) => (a.n.startsWith(q) ? 0 : 1) - (b.n.startsWith(q) ? 0 : 1) || a.n.length - b.n.length).slice(0, 12);
+    if (!H.length) { sl.append(el('p', 'note', '見つかりません。別の書き方で試してください。')); return; }
+    H.forEach(s => { const b = el('button', 'chip', s.n + '駅'); b.type = 'button'; if (s.op) b.title = s.op; b.onclick = () => pickSt(s); sl.append(b); });
+  };
+  async function pickSt(s) {
+    si.defaultValue = s.n; const cur = el('button', 'chip on', s.n + '駅 ↻'); cur.type = 'button'; cur.title = 'もう一度探す'; cur.onclick = () => pickSt(s); sl.replaceChildren(cur); res.replaceChildren(el('p', 'note', `${s.n}駅の近くのお店を探しています…`));
+    const area = (PREFS[+ps.value] + ' ' + s.n + '駅').slice(0, 40); form.dataset.area = area;
+    let U = [], mine = [];
+    try { const q = await getDocs(query(collection(db, 'beans'), where('area', '==', area), limit(100))); const seen = new Set(); q.docs.forEach(d => { const x = d.data(); if (x.shop && !seen.has(x.shop)) { seen.add(x.shop); mine.push(x.shop); } }); } catch (e) {}
+    try { U = await cafesNear(s.la, s.lo, 800); if (U.length < 5) U = await cafesNear(s.la, s.lo, 1600); } catch (e) { res.replaceChildren(el('p', 'note', 'お店を読み込めませんでした。時間をおいてもう一度押すか、下の欄に手入力してください。')); return; }
+    res.replaceChildren();
+    if (mine.length) { res.append(el('p', 'sub', 'みんなが登録したお店')); mine.forEach(n => res.append(cfBtn({ n, k: '登録済み', d: -1 }))); }
+    res.append(el('p', 'sub', `${s.n}駅の近く（${U.length}件・近い順）`));
+    if (!U.length) res.append(el('p', 'note', '近くにお店が見つかりませんでした。下の欄に手入力してください。'));
+    U.filter(x => !mine.includes(x.n)).forEach(x => res.append(cfBtn(x)));
+  }
+  function cfBtn(x) {
+    const b = el('button', 'cf'); b.type = 'button';
+    b.append(el('strong', null, x.n), el('span', null, [x.k, x.d >= 0 ? (x.d < 1 ? Math.round(x.d * 1000) + 'm' : x.d.toFixed(1) + 'km') : ''].filter(Boolean).join('・')));
+    b.onclick = () => { shop.value = x.n.slice(0, 40); res.querySelectorAll('.cf.on').forEach(y => y.classList.remove('on')); b.classList.add('on'); shop.dispatchEvent(new Event('input', { bubbles: true })); form.name.focus(); };
+    return b;
+  }
 }
 
 /* ---- 豆のページ ---- */
@@ -464,7 +546,7 @@ function beanCard(c) {
   const tv = [['酸味', c.A], ['苦味', c.B], ['コク', c.K]].filter(x => x[1] >= 1 && x[1] <= 5);
   if (tv.length) { const bs = el('div', 'bars'); tv.forEach(x => bs.append(barEl(x[0], x[1]))); a.append(bs); } else a.append(el('span', 'mt', '味の評価：不明'));
   if (c.flavor) a.append(el('p', 'mt', c.flavor));
-  const mt = el('span', 'mt', [c.price, when(c.at) && when(c.at) + '登録', c.by && c.by + 'さん'].filter(Boolean).join('・')); mt.append(slot(c.uid)); a.append(mt);
+  const mt = el('span', 'mt', [c.area && '📍' + c.area, c.price, when(c.at) && when(c.at) + '登録', c.by && c.by + 'さん'].filter(Boolean).join('・')); mt.append(slot(c.uid)); a.append(mt);
   return a;
 }
 const lb = $('#latestBeans');
@@ -487,6 +569,7 @@ if (cb) {
   if (myName() && form.by) form.by.value = myName();
   const mini = el('div', 'mycard mini'); form.prepend(mini); myCard(mini);
   ptPreview(form, 'bean');
+  shopPicker(form);
   function setMatch(c) {
     mbox.replaceChildren(); matchSlug = '';
     if (!c) { mbox.hidden = true; return; }
@@ -535,6 +618,7 @@ if (cb) {
     if ([d.shop, d.name, d.origin, d.flavor, d.price, d.by].some(bad)) return msg.textContent = 'URLや一部の言葉は書き込めません。';
     if (wait()) return msg.textContent = '続けての投稿は30秒ほど待ってからお願いします。';
     const p = ph.get(); if (p.length) d.photos = p;
+    if (form.dataset.area) d.area = form.dataset.area.slice(0, 40);
     if (v('by')) store.set('czName', v('by').slice(0, 20));
     const btn = $('button[type=submit]', form); btn.disabled = true; msg.textContent = '送信中…';
     const coverSrc = matchSlug && coverIdx >= 0 ? (d.photos || [])[coverIdx] : null, coverFor = matchSlug;
