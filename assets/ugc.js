@@ -77,13 +77,16 @@ async function shrink(file) {
 
 function photoField(form, onReady) {
   const inp = $('input[type=file]', form), pv = $('.pv', form);
+  const key = 'ugcPhotos:' + location.pathname + ':' + (form.closest('[id]') || form).id;
   let list = [];
+  const save = () => { try { list.length ? sessionStorage.setItem(key, JSON.stringify(list)) : sessionStorage.removeItem(key); } catch (e) {} };
+  try { const old = JSON.parse(sessionStorage.getItem(key) || '[]'); if (Array.isArray(old)) list = old.filter(okPhoto).slice(0, 5); } catch (e) {}
   const draw = note => {
     pv.replaceChildren();
     list.forEach((d, i) => {
       const w = el('div', 'pvi'); const im = el('img'); im.src = d; im.alt = `投稿する写真${i + 1}`;
       const x = el('button', 'pvx', '×'); x.type = 'button'; x.setAttribute('aria-label', `写真${i + 1}を外す`);
-      x.onclick = () => { list.splice(i, 1); draw(); };
+      x.onclick = () => { list.splice(i, 1); save(); draw(); };
       w.append(im, x); pv.append(w);
     });
     if (list.length && list.length < 5) pv.append(el('p', 'note', `${list.length}/5枚。もう一度「ファイル選択」を押すと写真を追加できます。`));
@@ -98,10 +101,12 @@ function photoField(form, onReady) {
     pv.append(el('p', 'note', '写真を準備しています…'));
     let skip = 0;
     for (const f of files.slice(0, room)) { try { const d = await shrink(f); if (d) list.push(d); else skip++; } catch (e) { skip++; } }
+    save();
     draw([files.length > room ? '写真は5枚までです。' : '', skip ? `${skip}枚の写真は読み込めませんでした。` : ''].join(''));
     if (list.length && onReady) onReady(list);
   });
-  return { get: () => list, reset: () => { list = []; inp.value = ''; pv.replaceChildren(); } };
+  if (list.length) { draw('前に選んだ写真を残しています。'); if (onReady) setTimeout(() => onReady(list), 0); }
+  return { get: () => list, reset: () => { list = []; save(); inp.value = ''; pv.replaceChildren(); } };
 }
 
 const photosOf = r => (Array.isArray(r.photos) ? r.photos : (r.photo ? [r.photo] : [])).filter(okPhoto).slice(0, 5);
