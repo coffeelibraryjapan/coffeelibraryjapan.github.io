@@ -13,7 +13,7 @@ const timeout = (p, ms, label) => Promise.race([p, new Promise((_, ng) => setTim
 const db = getFirestore(app);
 let ai = null;
 try { ai = getAI(app, { backend: new GoogleAIBackend() }); } catch (e) { ai = null; }
-const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+const MODELS = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-helium', 'gemini-2.5-flash'];
 const PROMPT = `これらの写真は、同じ1つのコーヒー豆の袋の表・裏・ラベル・値札などです。すべての写真の文字を合わせて読み取り、、次のキーを持つJSONだけを返してください。
 {"coffee": コーヒー豆の写真なら true、違えば false,
  "shop": お店・メーカー・ブランド名（文字列、わからなければ ""）,
