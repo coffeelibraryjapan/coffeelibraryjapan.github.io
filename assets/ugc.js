@@ -68,9 +68,11 @@ function photoField(form, onReady) {
     list = []; pv.replaceChildren();
     const files = [...(inp.files || [])].slice(0, 5); if (!files.length) return;
     pv.append(el('p', 'note', (inp.files.length > 5 ? '写真は5枚までです。最初の5枚を使います。' : '') + '写真を準備しています…'));
-    for (const f of files) { try { const d = await shrink(f); if (d) list.push(d); } catch (e) {} }
+    let skip = 0;
+    for (const f of files) { try { const d = await shrink(f); if (d) list.push(d); else skip++; } catch (e) { skip++; } }
     pv.replaceChildren();
     list.forEach((d, i) => { const im = el('img'); im.src = d; im.alt = `投稿する写真${i + 1}`; pv.append(im); });
+    if (skip && list.length) pv.append(el('p', 'note', `${skip}枚の写真は読み込めませんでした（形式が対応していない可能性があります）。`));
     if (!list.length) pv.append(el('p', 'note', 'この写真は使えませんでした。別の写真を選んでください。'));
     else if (onReady) onReady(list);
   });
@@ -150,7 +152,7 @@ if (cb) {
       form.A.value = String(lv(r.A)); form.B.value = String(lv(r.B)); form.K.value = String(lv(r.K));
       ai_st.textContent = '読み取りました！内容を確認して、違うところは直してから「追加する」を押してください。';
     } catch (e) {
-      ai_st.textContent = '自動の読み取りが使えませんでした。お手数ですが手で入力してください。';
+      ai_st.textContent = '自動の読み取りが使えませんでした。お手数ですが手で入力してください。（理由：' + String((e && (e.code || e.message)) || e).slice(0, 160) + '）';
     }
   });
   const bar = (l, v) => { const d = el('div', 'bar'); const i = el('i'); const b = el('b'); b.style.width = (v * 20) + '%'; i.append(b); d.append(el('span', null, l), i, el('em', null, ['とても控えめ', '控えめ', 'ほどよい', 'しっかり', 'とても強い'][v - 1])); return d; };
