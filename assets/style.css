@@ -181,3 +181,8 @@ body.comm .fab{display:none}
 .osu{margin:26px 0}.osu>p{color:var(--mute)}
 .faq details{background:var(--card);border-radius:14px;padding:10px 14px;margin:8px 0}
 .faq summary{font-weight:700;cursor:pointer}
+.btn.a8{background:var(--esp);color:#fff}.btn.a8 small{color:#fff;border-color:rgba(255,255,255,.6)}
+.a8px{position:absolute;width:1px;height:1px;opacity:0}
+.a8box{background:var(--card);border-radius:18px;padding:14px 16px;margin:14px 0;border:1px solid var(--line)}
+.a8box p{margin:0 0 6px}
+.my.office{border-left-color:#6c8ebf}
