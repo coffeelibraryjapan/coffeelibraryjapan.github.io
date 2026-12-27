@@ -132,3 +132,4 @@ input[type=range]{width:100%;accent-color:var(--acc);height:36px}
 @media (max-width:600px){.ugcf .row{grid-template-columns:1fr}}
 .aibox{background:var(--soft);border-radius:14px;padding:14px;font-weight:700;color:var(--ink)!important}
 .gal{display:flex;gap:6px;overflow-x:auto;margin-top:6px}.gal img{height:140px;width:auto;max-width:none;border-radius:10px;flex:none}.pv{display:flex;gap:6px;flex-wrap:wrap}.pv img{max-width:96px!important}.aibox small{font-weight:400;color:var(--mute)}
+.pvi{position:relative}.pvx{position:absolute;top:-6px;right:-6px;width:28px;height:28px;border-radius:50%;border:0;background:var(--esp);color:#fff;font-size:16px;line-height:1;cursor:pointer}.pv .note{width:100%;margin:4px 0}

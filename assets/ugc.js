@@ -64,17 +64,28 @@ async function shrink(file) {
 function photoField(form, onReady) {
   const inp = $('input[type=file]', form), pv = $('.pv', form);
   let list = [];
-  inp.addEventListener('change', async () => {
-    list = []; pv.replaceChildren();
-    const files = [...(inp.files || [])].slice(0, 5); if (!files.length) return;
-    pv.append(el('p', 'note', (inp.files.length > 5 ? '写真は5枚までです。最初の5枚を使います。' : '') + '写真を準備しています…'));
-    let skip = 0;
-    for (const f of files) { try { const d = await shrink(f); if (d) list.push(d); else skip++; } catch (e) { skip++; } }
+  const draw = note => {
     pv.replaceChildren();
-    list.forEach((d, i) => { const im = el('img'); im.src = d; im.alt = `投稿する写真${i + 1}`; pv.append(im); });
-    if (skip && list.length) pv.append(el('p', 'note', `${skip}枚の写真は読み込めませんでした（形式が対応していない可能性があります）。`));
-    if (!list.length) pv.append(el('p', 'note', 'この写真は使えませんでした。別の写真を選んでください。'));
-    else if (onReady) onReady(list);
+    list.forEach((d, i) => {
+      const w = el('div', 'pvi'); const im = el('img'); im.src = d; im.alt = `投稿する写真${i + 1}`;
+      const x = el('button', 'pvx', '×'); x.type = 'button'; x.setAttribute('aria-label', `写真${i + 1}を外す`);
+      x.onclick = () => { list.splice(i, 1); draw(); };
+      w.append(im, x); pv.append(w);
+    });
+    if (list.length && list.length < 5) pv.append(el('p', 'note', `${list.length}/5枚。もう一度「ファイル選択」を押すと写真を追加できます。`));
+    if (note) pv.append(el('p', 'note', note));
+  };
+  inp.addEventListener('change', async () => {
+    const files = [...(inp.files || [])];
+    inp.value = '';
+    if (!files.length) return;
+    const room = 5 - list.length;
+    if (room <= 0) return draw('写真は5枚までです。外したい写真の×を押してください。');
+    pv.append(el('p', 'note', '写真を準備しています…'));
+    let skip = 0;
+    for (const f of files.slice(0, room)) { try { const d = await shrink(f); if (d) list.push(d); else skip++; } catch (e) { skip++; } }
+    draw([files.length > room ? '写真は5枚までです。' : '', skip ? `${skip}枚の写真は読み込めませんでした。` : ''].join(''));
+    if (list.length && onReady) onReady(list);
   });
   return { get: () => list, reset: () => { list = []; inp.value = ''; pv.replaceChildren(); } };
 }
