@@ -27,18 +27,25 @@ const PROMPT = `これらの写真は、同じ1つのコーヒー豆の袋の表
 async function readBag(urls, step) {
   if (!ai) throw new Error('no-ai');
   if (appCheck) { step && step('いたずら防止を確認しています…'); try { await timeout(getToken(appCheck), 20000, 'いたずら防止の確認'); } catch (e) { throw new Error('いたずら防止の確認に失敗：' + ((e && e.message) || e)); } }
-  step && step('写真から豆の情報を読み取っています…（10〜30秒）');
   const parts = urls.map(u => ({ inlineData: { data: u.split(',')[1], mimeType: 'image/jpeg' } }));
-  let last;
+  const errs = [];
   for (const m of MODELS) {
+    const t0 = Date.now();
+    const tick = setInterval(() => step && step(`写真から豆の情報を読み取っています…（${Math.round((Date.now() - t0) / 1000)}秒）`), 1000);
     try {
       const model = getGenerativeModel(ai, { model: m, generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } });
-      const r = await timeout(model.generateContent([PROMPT, ...parts]), 60000, 'AIの読み取り');
+      const r = await timeout(model.generateContent([PROMPT, ...parts]), 45000, 'AIの読み取り');
+      clearInterval(tick);
       const t = r.response.text().replace(/^```json|```$/g, '').trim();
       return JSON.parse(t);
-    } catch (e) { last = e; if (/40[13]|API key|PERMISSION|disabled|has not been used/i.test(String(e && e.message))) break; }
+    } catch (e) {
+      clearInterval(tick);
+      const msg = String((e && e.message) || e).replace(/^FirebaseError:\s*/, '');
+      errs.push(m + '：' + (msg.match(/\[\d{3}[^\]]*\][^(]*/) || [msg])[0].slice(0, 90));
+      if (/40[13]|API key|PERMISSION|disabled|has not been used|appCheck/i.test(msg)) break;
+    }
   }
-  throw last;
+  throw new Error(errs.join(' ／ '));
 }
 
 const NG = ['死ね', '殺す', 'しね', 'ころす', 'セックス', 'エロ', '出会い', '副業で月', '稼げる', 'LINE追加', 'ライン追加'];
