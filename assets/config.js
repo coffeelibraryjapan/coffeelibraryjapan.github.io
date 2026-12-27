@@ -9,3 +9,13 @@ window.AFF = {
   amazonTag: '',
   rakutenId: ''
 };
+
+/* ===== 口コミ機能（Firebase）の設定 ===== */
+window.FB = {
+  apiKey: "AIzaSyDdw9AQ9dBw-7xBXUogM22L06EHagktJNo",
+  authDomain: "coffee-zukan-99fe1.firebaseapp.com",
+  projectId: "coffee-zukan-99fe1",
+  storageBucket: "coffee-zukan-99fe1.firebasestorage.app",
+  messagingSenderId: "675761792025",
+  appId: "1:675761792025:web:61fd58a471d4a791caf688"
+};

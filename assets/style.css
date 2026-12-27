@@ -100,3 +100,33 @@ input[type=range]{width:100%;accent-color:var(--acc);height:36px}
 :focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 @media (max-width:600px){.sl{grid-template-columns:1fr}.spec th{width:6.5em}.gnav a{padding:8px 7px;font-size:13px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.rv{background:var(--card);border-radius:20px;padding:18px;margin:28px 0}
+.rv h2{margin:0 0 4px}
+.rvsum{font-weight:700;color:var(--acc);margin:0 0 8px}
+.rvlist,.latest{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.rvi{border-top:1px solid var(--line);padding-top:10px}
+.latest .rvi{background:var(--card);border:0;border-radius:16px;padding:14px}
+.rvh{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:14px}
+.rvh .st{color:#d39b2a;letter-spacing:1px}
+.rvh .dt{color:var(--mute);font-size:12px}
+.rvi p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.rvb{font-size:13px;font-weight:700}
+.rvp,.cbp{display:block;max-width:100%;width:240px;border-radius:12px;margin-top:6px;aspect-ratio:auto}
+.cbp{width:100%;max-height:220px;object-fit:cover}
+.ugcf{display:grid;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.ugcf h3{margin:0}
+.ugcf label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.ugcf input[type=text],.ugcf textarea,.ugcf select{font:inherit;font-size:16px;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);width:100%}
+.ugcf textarea{min-height:110px;resize:vertical}
+.ugcf .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stars{display:flex;gap:4px;flex-direction:row-reverse;justify-content:flex-end;border:0;margin:0;padding:0}
+.stars legend{width:100%;font-size:14px;color:var(--mute);padding:0;margin-bottom:4px}
+.stars input{position:absolute;opacity:0;width:1px;height:1px}
+.stars label{font-size:30px;line-height:1;color:var(--line);cursor:pointer;min-width:44px;min-height:44px;display:grid;place-items:center}
+.stars input:checked~label,.stars label:hover,.stars label:hover~label{color:#d39b2a}
+.stars input:focus-visible+label{outline:2px solid var(--acc);border-radius:8px}
+.pv img{max-width:160px;border-radius:10px;display:block}
+.ugcf button{min-height:48px;border:0;border-radius:999px;background:var(--esp);color:#fff;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.ugcf button:disabled{opacity:.5}
+.msg{margin:0;font-size:14px;color:var(--acc);min-height:1.4em}
+@media (max-width:600px){.ugcf .row{grid-template-columns:1fr}}
