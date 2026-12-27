@@ -18,11 +18,11 @@ const PROMPT = `これらの写真は、同じ1つのコーヒー豆の袋の表
 {"coffee": コーヒー豆の写真なら true、違えば false,
  "shop": お店・メーカー・ブランド名（文字列、わからなければ ""）,
  "name": 商品名・豆の名前（文字列）,
- "roast": 焙煎度 1=浅煎り 2=中煎り 3=深煎り（整数。書いてなければ商品の説明から推定）,
+ "roast": 焙煎度 1=浅煎り 2=中煎り 3=深煎り（整数。袋に書いてなければ 0）,
  "origin": 産地（例 "ブラジル・コロンビア"、わからなければ ""）,
  "flavor": 味や香りの説明を40文字以内で（袋の説明をもとに自分の言葉で要約）,
  "price": 値段と容量（例 "200g 890円"、写っていなければ ""）,
- "A": 酸味 1〜5, "B": 苦味 1〜5, "K": コク 1〜5（袋に目安があればそれを使い、なければ焙煎度と説明から推定した整数）}
+ "A": 酸味 1〜5, "B": 苦味 1〜5, "K": コク 1〜5（袋に味の目安やチャートがはっきり書いてあるときだけ整数で。書いてなければ 0）}
 写っていない情報を作り話で埋めないでください。`;
 async function readBag(urls, step) {
   if (!ai) throw new Error('no-ai');
@@ -172,7 +172,8 @@ function beanCard(c) {
   if (photosOf(c).length) a.append(gallery(c, c.name));
   a.append(el('span', 'sh', c.shop), el('strong', null, c.name));
   const tg = el('span', 'tg'); tg.append(el('span', null, GW[c.roast] || '焙煎度不明')); if (c.origin) tg.append(el('span', null, c.origin)); a.append(tg);
-  const bs = el('div', 'bars'); bs.append(barEl('酸味', c.A), barEl('苦味', c.B), barEl('コク', c.K)); a.append(bs);
+  const tv = [['酸味', c.A], ['苦味', c.B], ['コク', c.K]].filter(x => x[1] >= 1 && x[1] <= 5);
+  if (tv.length) { const bs = el('div', 'bars'); tv.forEach(x => bs.append(barEl(x[0], x[1]))); a.append(bs); } else a.append(el('span', 'mt', '味の評価：不明'));
   if (c.flavor) a.append(el('p', 'mt', c.flavor));
   a.append(el('span', 'mt', [c.price, when(c.at) && when(c.at) + '登録', c.by && c.by + 'さん'].filter(Boolean).join('・')));
   return a;
@@ -190,7 +191,7 @@ if (lb) {
 const cb = $('#community');
 if (cb) {
   const list = $('.cblist', cb), form = $('form', cb), msg = $('.msg', cb), ai_st = $('.aist', cb);
-  const lv = n => Math.min(5, Math.max(1, Math.round(+n) || 3));
+  const lv = n => { const v = Math.round(+n); return v >= 1 && v <= 5 ? v : 0; };
   const ph = photoField(form, async data => {
     if (!ai) return;
     ai_st.textContent = '写真から豆の情報を読み取っています…（10秒ほど）';
@@ -199,7 +200,7 @@ if (cb) {
       if (r.coffee === false) { ai_st.textContent = 'コーヒー豆の袋が見つかりませんでした。文字がはっきり写った写真を選ぶか、手で入力してください。'; return; }
       const put = (k, v, max) => { if (v != null && String(v).trim() && !bad(String(v))) form[k].value = String(v).trim().slice(0, max); };
       put('shop', r.shop, 40); put('name', r.name, 60); put('origin', r.origin, 60); put('flavor', r.flavor, 200); put('price', r.price, 30);
-      if ([1, 2, 3].includes(+r.roast)) form.roast.value = String(+r.roast);
+      form.roast.value = [1, 2, 3].includes(+r.roast) ? String(+r.roast) : '0';
       form.A.value = String(lv(r.A)); form.B.value = String(lv(r.B)); form.K.value = String(lv(r.K));
       ai_st.textContent = '読み取りました！内容を確認して、違うところは直してから「登録する」を押してください。';
     } catch (e) {
@@ -219,7 +220,8 @@ if (cb) {
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
     const v = k => form[k].value.trim();
-    const d = { shop: v('shop').slice(0, 40), name: v('name').slice(0, 60), roast: +v('roast'), origin: v('origin').slice(0, 60), flavor: v('flavor').slice(0, 200), price: v('price').slice(0, 30), A: +v('A'), B: +v('B'), K: +v('K'), by: (v('by') || '名無し').slice(0, 20), at: serverTimestamp() };
+    const d = { shop: v('shop').slice(0, 40), name: v('name').slice(0, 60), origin: v('origin').slice(0, 60), flavor: v('flavor').slice(0, 200), price: v('price').slice(0, 30), by: (v('by') || '名無し').slice(0, 20), at: serverTimestamp() };
+    for (const k of ['roast', 'A', 'B', 'K']) { const n = +v(k); if (n) d[k] = n; }
     if (!d.shop || !d.name) return msg.textContent = 'お店と豆の名前を入れてください。';
     if ([d.shop, d.name, d.origin, d.flavor, d.price, d.by].some(bad)) return msg.textContent = 'URLや一部の言葉は書き込めません。';
     if (wait()) return msg.textContent = '続けての投稿は30秒ほど待ってからお願いします。';
