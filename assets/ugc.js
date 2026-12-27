@@ -1,13 +1,15 @@
 /* みんなの口コミ・豆の投稿（Firebase Firestore） */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
 import { getFirestore, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 const cfg = (window.FB || {});
 if (!cfg.projectId) throw new Error('Firebaseの設定がありません');
 const app = initializeApp(cfg);
-try { if (window.RECAPTCHA_KEY) initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(window.RECAPTCHA_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) {}
+let appCheck = null;
+try { if (window.RECAPTCHA_KEY) appCheck = initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(window.RECAPTCHA_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) {}
+const timeout = (p, ms, label) => Promise.race([p, new Promise((_, ng) => setTimeout(() => ng(new Error(label + 'が時間切れになりました')), ms))]);
 const db = getFirestore(app);
 let ai = null;
 try { ai = getAI(app, { backend: new GoogleAIBackend() }); } catch (e) { ai = null; }
@@ -22,14 +24,16 @@ const PROMPT = `これらの写真は、同じ1つのコーヒー豆の袋の表
  "price": 値段と容量（例 "200g 890円"、写っていなければ ""）,
  "A": 酸味 1〜5, "B": 苦味 1〜5, "K": コク 1〜5（袋に目安があればそれを使い、なければ焙煎度と説明から推定した整数）}
 写っていない情報を作り話で埋めないでください。`;
-async function readBag(urls) {
+async function readBag(urls, step) {
   if (!ai) throw new Error('no-ai');
+  if (appCheck) { step && step('いたずら防止を確認しています…'); try { await timeout(getToken(appCheck), 20000, 'いたずら防止の確認'); } catch (e) { throw new Error('いたずら防止の確認に失敗：' + ((e && e.message) || e)); } }
+  step && step('写真から豆の情報を読み取っています…（10〜30秒）');
   const parts = urls.map(u => ({ inlineData: { data: u.split(',')[1], mimeType: 'image/jpeg' } }));
   let last;
   for (const m of MODELS) {
     try {
       const model = getGenerativeModel(ai, { model: m, generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } });
-      const r = await model.generateContent([PROMPT, ...parts]);
+      const r = await timeout(model.generateContent([PROMPT, ...parts]), 60000, 'AIの読み取り');
       const t = r.response.text().replace(/^```json|```$/g, '').trim();
       return JSON.parse(t);
     } catch (e) { last = e; if (/40[13]|API key|PERMISSION|disabled|has not been used/i.test(String(e && e.message))) break; }
@@ -157,7 +161,7 @@ if (cb) {
     if (!ai) return;
     ai_st.textContent = '写真から豆の情報を読み取っています…（10秒ほど）';
     try {
-      const r = await readBag(data);
+      const r = await readBag(data, t => ai_st.textContent = t);
       if (r.coffee === false) { ai_st.textContent = 'コーヒー豆の袋が見つかりませんでした。文字がはっきり写った写真を選ぶか、手で入力してください。'; return; }
       const put = (k, v, max) => { if (v != null && String(v).trim() && !bad(String(v))) form[k].value = String(v).trim().slice(0, max); };
       put('shop', r.shop, 40); put('name', r.name, 60); put('origin', r.origin, 60); put('flavor', r.flavor, 200); put('price', r.price, 30);
