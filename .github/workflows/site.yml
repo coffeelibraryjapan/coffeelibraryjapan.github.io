@@ -9,8 +9,9 @@ jobs:
   b:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - run: |
+          git clone https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git r
+          cd r
           for f in *.zip; do [ -e "$f" ] || continue; unzip -o "$f" && rm "$f"; done
           git config user.name bot
           git config user.email bot@users.noreply.github.com
