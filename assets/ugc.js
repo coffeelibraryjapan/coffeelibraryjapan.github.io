@@ -2,7 +2,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
-import { getFirestore, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import { getFirestore, collection, addDoc, getDocs, getDoc, setDoc, doc as fdoc, documentId, query, where, orderBy, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 const cfg = (window.FB || {});
 if (!cfg.projectId) throw new Error('Firebaseの設定がありません');
@@ -22,7 +22,8 @@ const PROMPT = `これらの写真は、同じ1つのコーヒー豆の袋の表
  "origin": 産地（例 "ブラジル・コロンビア"、わからなければ ""）,
  "flavor": 味や香りの説明を40文字以内で（袋の説明をもとに自分の言葉で要約）,
  "price": 値段と容量（例 "200g 890円"、写っていなければ ""）,
- "A": 酸味 1〜5, "B": 苦味 1〜5, "K": コク 1〜5（袋に味の目安やチャートがはっきり書いてあるときだけ整数で。書いてなければ 0）}
+ "A": 酸味 1〜5, "B": 苦味 1〜5, "K": コク 1〜5（袋に味の目安やチャートがはっきり書いてあるときだけ整数で。書いてなければ 0）,
+ "cover": 商品パッケージ（袋や箱）の正面＝商品名やデザインが見える面がはっきり写っている写真の番号（1枚目を0とする整数）。パッケージの正面が写った写真がなければ -1}
 写っていない情報を作り話で埋めないでください。`;
 async function readBag(urls, step, extra) {
   if (!ai) throw new Error('no-ai');
@@ -186,6 +187,28 @@ ${L.map(c => c.s + '｜' + c.b + '｜' + c.n).join('\n')}
 
 上の図鑑リストの中に、写真と同じ商品があれば、そのIDを "match" キーに入れてください（同じお店で、名前が同じ意味のもの。英語とカタカナ、「ブレンド」の有無などの表記ゆれは同じとみなす）。確信がなければ "match": "" にしてください。`;
 
+/* ---- パッケージ写真（サムネイル） ---- */
+const thumbOf = src => new Promise((ok, ng) => { const i = new Image(); i.onload = () => { const r = Math.min(1, 320 / Math.max(i.naturalWidth, i.naturalHeight)); const c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * r); c.height = Math.round(i.naturalHeight * r); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.7)); }; i.onerror = ng; i.src = src; });
+const COVERS = {};
+async function loadCovers(slugs) {
+  const need = [...new Set(slugs)].filter(s => !(s in COVERS));
+  for (let i = 0; i < need.length; i += 30) {
+    const part = need.slice(i, i + 30); part.forEach(s => COVERS[s] = null);
+    try { const snap = await getDocs(query(collection(db, 'covers'), where(documentId(), 'in', part))); snap.forEach(d => { const t = d.data().thumb; if (okPhoto(t)) COVERS[d.id] = t; }); } catch (e) {}
+  }
+}
+const slugOf = a => ((a.getAttribute('href') || '').match(/beans\/([a-z]+-\d{3})\.html/) || [])[1];
+async function decorateCards(root) {
+  const cards = [...(root || document).querySelectorAll('a.card[href*="beans/"]')].filter(a => !a.querySelector('.th'));
+  if (!cards.length) return;
+  await loadCovers(cards.map(slugOf).filter(Boolean));
+  cards.forEach(a => { const t = COVERS[slugOf(a)]; if (t && !a.querySelector('.th')) { const im = el('img', 'th'); im.src = t; im.alt = a.querySelector('strong') ? a.querySelector('strong').textContent + 'のパッケージ写真' : ''; im.loading = 'lazy'; a.prepend(im); } });
+}
+decorateCards();
+const frBox = $('#fr'); if (frBox) new MutationObserver(() => decorateCards(frBox)).observe(frBox, { childList: true });
+const art = $('article.bean');
+if (art) { const m = location.pathname.match(/beans\/([a-z]+-\d{3})\.html/); if (m) getDoc(fdoc(db, 'covers', m[1])).then(d => { const t = d.exists() && d.data().thumb; if (okPhoto(t)) { const f = el('figure', 'cover'); const im = el('img'); im.src = t; im.alt = (($('h1', art) || {}).textContent || '') + 'のパッケージ写真'; f.append(im, el('figcaption', null, 'みんなが撮ったパッケージ写真')); $('h1', art).after(f); } }).catch(() => {}); }
+
 /* ---- 豆カード ---- */
 const barEl = (l, v) => { const d = el('div', 'bar'); const i = el('i'); const b = el('b'); b.style.width = (v * 20) + '%'; i.append(b); d.append(el('span', null, l), i, el('em', null, ['とても控えめ', '控えめ', 'ほどよい', 'しっかり', 'とても強い'][v - 1])); return d; };
 function beanCard(c) {
@@ -215,7 +238,7 @@ if (cb) {
   const list = $('.cblist', cb), form = $('form', cb), msg = $('.msg', cb), ai_st = $('.aist', cb);
   const lv = n => { const v = Math.round(+n); return v >= 1 && v <= 5 ? v : 0; };
   const mbox = el('div', 'mbox'); mbox.hidden = true; ai_st.after(mbox);
-  let matchSlug = '';
+  let matchSlug = '', coverIdx = -1;
   function setMatch(c) {
     mbox.replaceChildren(); matchSlug = '';
     if (!c) { mbox.hidden = true; return; }
@@ -236,6 +259,7 @@ if (cb) {
       put('shop', r.shop, 40); put('name', r.name, 60); put('origin', r.origin, 60); put('flavor', r.flavor, 200); put('price', r.price, 30);
       form.roast.value = [1, 2, 3].includes(+r.roast) ? String(+r.roast) : '0';
       form.A.value = String(lv(r.A)); form.B.value = String(lv(r.B)); form.K.value = String(lv(r.K));
+      coverIdx = Number.isInteger(+r.cover) && +r.cover >= 0 && +r.cover < data.length ? +r.cover : -1;
       const hit = L.find(c => c.s === r.match);
       setMatch(hit || null);
       ai_st.textContent = hit ? `読み取りました！図鑑の「${hit.b}／${hit.n}」と同じ豆のようです。写真はその豆のページにも載ります。内容を確認して「登録する」を押してください。` : '読み取りました！内容を確認して、違うところは直してから「登録する」を押してください。';
@@ -264,7 +288,10 @@ if (cb) {
     if (wait()) return msg.textContent = '続けての投稿は30秒ほど待ってからお願いします。';
     const p = ph.get(); if (p.length) d.photos = p;
     const btn = $('button', form); btn.disabled = true; msg.textContent = '送信中…';
-    try { await addDoc(collection(db, 'beans'), d); mark(); form.reset(); ph.reset(); setMatch(null); msg.textContent = '登録しました。ありがとうございます！'; load(); }
+    const coverSrc = matchSlug && coverIdx >= 0 ? (d.photos || [])[coverIdx] : null, coverFor = matchSlug;
+    try { await addDoc(collection(db, 'beans'), d);
+      if (coverSrc) { try { const t = await thumbOf(coverSrc); await setDoc(fdoc(db, 'covers', coverFor), { thumb: t, at: serverTimestamp() }); } catch (e) {} }
+      mark(); form.reset(); ph.reset(); setMatch(null); coverIdx = -1; msg.textContent = '登録しました。ありがとうございます！'; load(); }
     catch (e) { msg.textContent = errMsg(e); }
     btn.disabled = false;
   });
