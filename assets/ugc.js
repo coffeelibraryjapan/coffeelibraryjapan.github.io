@@ -1,11 +1,13 @@
 /* みんなの口コミ・豆の投稿（Firebase Firestore） */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
 import { getFirestore, collection, addDoc, getDocs, query, where, orderBy, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 const cfg = (window.FB || {});
 if (!cfg.projectId) throw new Error('Firebaseの設定がありません');
 const app = initializeApp(cfg);
+try { if (window.RECAPTCHA_KEY) initializeAppCheck(app, { provider: new ReCaptchaV3Provider(window.RECAPTCHA_KEY), isTokenAutoRefreshEnabled: true }); } catch (e) {}
 const db = getFirestore(app);
 let ai = null;
 try { ai = getAI(app, { backend: new GoogleAIBackend() }); } catch (e) { ai = null; }

@@ -19,3 +19,6 @@ window.FB = {
   messagingSenderId: "675761792025",
   appId: "1:675761792025:web:61fd58a471d4a791caf688"
 };
+
+/* いたずら防止（reCAPTCHA v3 のサイトキー） */
+window.RECAPTCHA_KEY = "6Lf28lEuAAAAACSzSkCX7cGZYQ22IuyV9IoPNM8b";
