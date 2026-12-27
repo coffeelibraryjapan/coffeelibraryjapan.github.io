@@ -13,7 +13,7 @@ const timeout = (p, ms, label) => Promise.race([p, new Promise((_, ng) => setTim
 const db = getFirestore(app);
 let ai = null;
 try { ai = getAI(app, { backend: new GoogleAIBackend() }); } catch (e) { ai = null; }
-const MODELS = ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-helium', 'gemini-2.5-flash'];
+const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-2.5-flash'];
 const PROMPT = `これらの写真は、同じ1つのコーヒー豆の袋の表・裏・ラベル・値札などです。すべての写真の文字を合わせて読み取り、、次のキーを持つJSONだけを返してください。
 {"coffee": コーヒー豆の写真なら true、違えば false,
  "shop": お店・メーカー・ブランド名（文字列、わからなければ ""）,
@@ -27,14 +27,15 @@ const PROMPT = `これらの写真は、同じ1つのコーヒー豆の袋の表
 async function readBag(urls, step) {
   if (!ai) throw new Error('no-ai');
   if (appCheck) { step && step('いたずら防止を確認しています…'); try { await timeout(getToken(appCheck), 20000, 'いたずら防止の確認'); } catch (e) { throw new Error('いたずら防止の確認に失敗：' + ((e && e.message) || e)); } }
-  const parts = urls.map(u => ({ inlineData: { data: u.split(',')[1], mimeType: 'image/jpeg' } }));
+  const small = await Promise.all(urls.map(u => new Promise(ok => { const i = new Image(); i.onload = () => { const r = Math.min(1, 640 / Math.max(i.naturalWidth, i.naturalHeight)); const c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * r); c.height = Math.round(i.naturalHeight * r); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.7)); }; i.onerror = () => ok(u); i.src = u; })));
+  const parts = small.map(u => ({ inlineData: { data: u.split(',')[1], mimeType: 'image/jpeg' } }));
   const errs = [];
   for (const m of MODELS) {
     const t0 = Date.now();
     const tick = setInterval(() => step && step(`写真から豆の情報を読み取っています…（${Math.round((Date.now() - t0) / 1000)}秒）`), 1000);
     try {
       const model = getGenerativeModel(ai, { model: m, generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } });
-      const r = await timeout(model.generateContent([PROMPT, ...parts]), 45000, 'AIの読み取り');
+      const r = await timeout(model.generateContent([PROMPT, ...parts]), 25000, 'AIの読み取り');
       clearInterval(tick);
       const t = r.response.text().replace(/^```json|```$/g, '').trim();
       return JSON.parse(t);
