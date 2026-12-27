@@ -160,6 +160,27 @@ if (latest) {
   }).catch(() => latest.replaceChildren(el('li', 'note', '口コミを読み込めませんでした。')));
 }
 
+/* ---- 豆カード ---- */
+const barEl = (l, v) => { const d = el('div', 'bar'); const i = el('i'); const b = el('b'); b.style.width = (v * 20) + '%'; i.append(b); d.append(el('span', null, l), i, el('em', null, ['とても控えめ', '控えめ', 'ほどよい', 'しっかり', 'とても強い'][v - 1])); return d; };
+function beanCard(c) {
+  const a = el('div', 'card');
+  if (photosOf(c).length) a.append(gallery(c, c.name));
+  a.append(el('span', 'sh', c.shop), el('strong', null, c.name));
+  const tg = el('span', 'tg'); tg.append(el('span', null, GW[c.roast] || '焙煎度不明')); if (c.origin) tg.append(el('span', null, c.origin)); a.append(tg);
+  const bs = el('div', 'bars'); bs.append(barEl('酸味', c.A), barEl('苦味', c.B), barEl('コク', c.K)); a.append(bs);
+  if (c.flavor) a.append(el('p', 'mt', c.flavor));
+  a.append(el('span', 'mt', [c.price, when(c.at) && when(c.at) + '登録', c.by && c.by + 'さん'].filter(Boolean).join('・')));
+  return a;
+}
+const lb = $('#latestBeans');
+if (lb) {
+  getDocs(query(collection(db, 'beans'), orderBy('at', 'desc'), limit(6))).then(snap => {
+    const L = snap.docs.map(d => d.data());
+    lb.replaceChildren(...(L.length ? L.map(beanCard) : [el('p', 'note', 'まだ登録はありません。最初の1つを登録してみませんか？')]));
+    const cnt = $('#ugcCount'); if (cnt && L.length) cnt.textContent = '';
+  }).catch(() => lb.replaceChildren(el('p', 'note', '読み込めませんでした。')));
+}
+
 /* ---- みんなが追加した豆 ---- */
 const cb = $('#community');
 if (cb) {
@@ -175,7 +196,7 @@ if (cb) {
       put('shop', r.shop, 40); put('name', r.name, 60); put('origin', r.origin, 60); put('flavor', r.flavor, 200); put('price', r.price, 30);
       if ([1, 2, 3].includes(+r.roast)) form.roast.value = String(+r.roast);
       form.A.value = String(lv(r.A)); form.B.value = String(lv(r.B)); form.K.value = String(lv(r.K));
-      ai_st.textContent = '読み取りました！内容を確認して、違うところは直してから「追加する」を押してください。';
+      ai_st.textContent = '読み取りました！内容を確認して、違うところは直してから「登録する」を押してください。';
     } catch (e) {
       ai_st.textContent = '自動の読み取りが使えませんでした。お手数ですが手で入力してください。（理由：' + String((e && e.message) || e).replace(/^FirebaseError:\s*/, '').slice(0, 220) + '）';
     }
@@ -186,17 +207,8 @@ if (cb) {
     try {
       const snap = await getDocs(query(collection(db, 'beans'), orderBy('at', 'desc'), limit(200)));
       const L = snap.docs.map(d => d.data());
-      if (!L.length) return list.replaceChildren(el('p', 'note', 'まだ投稿はありません。図鑑にない豆を、最初に追加してみませんか？'));
-      list.replaceChildren(...L.map(c => {
-        const a = el('div', 'card');
-        if (photosOf(c).length) a.append(gallery(c, c.name));
-        a.append(el('span', 'sh', c.shop), el('strong', null, c.name));
-        const tg = el('span', 'tg'); tg.append(el('span', null, GW[c.roast] || '焙煎度不明')); if (c.origin) tg.append(el('span', null, c.origin)); a.append(tg);
-        const bs = el('div', 'bars'); bs.append(bar('酸味', c.A), bar('苦味', c.B), bar('コク', c.K)); a.append(bs);
-        if (c.flavor) a.append(el('p', 'mt', c.flavor));
-        a.append(el('span', 'mt', [c.price, when(c.at) && when(c.at) + '投稿', c.by && c.by + 'さん'].filter(Boolean).join('・')));
-        return a;
-      }));
+      if (!L.length) return list.replaceChildren(el('p', 'note', 'まだ登録はありません。図鑑にない豆を、最初に登録してみませんか？'));
+      list.replaceChildren(...L.map(beanCard));
     } catch (e) { list.replaceChildren(el('p', 'note', '読み込めませんでした。')); }
   }
   form.addEventListener('submit', async ev => {
@@ -208,7 +220,7 @@ if (cb) {
     if (wait()) return msg.textContent = '続けての投稿は30秒ほど待ってからお願いします。';
     const p = ph.get(); if (p.length) d.photos = p;
     const btn = $('button', form); btn.disabled = true; msg.textContent = '送信中…';
-    try { await addDoc(collection(db, 'beans'), d); mark(); form.reset(); ph.reset(); msg.textContent = '追加しました。ありがとうございます！'; load(); }
+    try { await addDoc(collection(db, 'beans'), d); mark(); form.reset(); ph.reset(); msg.textContent = '登録しました。ありがとうございます！'; load(); }
     catch (e) { msg.textContent = errMsg(e); }
     btn.disabled = false;
   });
