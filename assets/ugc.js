@@ -317,12 +317,23 @@ async function stationsOf(pi) {
   const L = [...M.values()].map(m => ({ n: m.n, la: +(m.la / m.c).toFixed(5), lo: +(m.lo / m.c).toFixed(5), op: [...m.op].slice(0, 2).join('・') })).sort((a, b) => a.n.localeCompare(b.n, 'ja'));
   ss.set(k, L); return L;
 }
+const NMRE = /珈琲|コーヒー|カフェ|喫茶|焙煎|ロースター|coffee|caf[eé]|roast|espresso|barista|kissa/i;
+const FOOD_SHOP = new Set(['coffee', 'tea', 'bakery', 'pastry', 'confectionery', 'deli', 'beverages', 'chocolate', 'food']);
+function coffeeLike(t) {
+  if (!t) return false;
+  const nm = [t.name, t['name:ja'], t['name:en'], t.brand, t['brand:ja']].filter(Boolean).join(' ');
+  if (t.amenity === 'cafe' || t.shop === 'coffee' || t.craft === 'coffee_roaster') return true;
+  if (/coffee|cafe/.test(t.cuisine || '')) return !!(t.amenity || t.shop);
+  if (t.shop === 'tea') return true;
+  if (['restaurant', 'fast_food', 'bar', 'ice_cream', 'pub'].includes(t.amenity) || FOOD_SHOP.has(t.shop)) return NMRE.test(nm);
+  return false;
+}
 const kmOf = (a, b, c, d) => { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * 6371; };
 async function cafesNear(la, lo, rad) {
   const k = `cf${la},${lo},${rad}`; const c = ss.get(k); if (c) return c;
   const A = `around:${rad},${la},${lo}`, NM = '珈琲|コーヒー|カフェ|喫茶|焙煎|ロースター|[Cc][Oo][Ff][Ff][Ee][Ee]|[Cc][Aa][Ff][EeÉé]|[Rr][Oo][Aa][Ss][Tt]|[Ee]spresso|[Bb]arista';
   const E = await overpass(`[out:json][timeout:40];(nwr(${A})[amenity=cafe];nwr(${A})[shop=coffee];nwr(${A})[shop=tea];nwr(${A})[craft=coffee_roaster];nwr(${A})[cuisine~"coffee"];nwr(${A})[name~"${NM}"][shop];nwr(${A})[name~"${NM}"][amenity];);out center tags;`, 45000);
-  const L = E.map(x => { const t = x.tags || {}, y = x.lat ?? (x.center && x.center.lat), z = x.lon ?? (x.center && x.center.lon); const nm = t['name:ja'] || t.name || t['brand:ja'] || t.brand || ''; const br = t['branch:ja'] || t.branch || ''; return { n: nm + (br && !nm.includes(br) ? ' ' + br : ''), b: t['brand:ja'] || t.brand || '', k: t.shop === 'coffee' || t.craft === 'coffee_roaster' ? '豆の販売店' : t.amenity === 'cafe' ? 'カフェ' : t.shop === 'tea' ? 'お茶・コーヒー' : '喫茶・その他', d: y ? kmOf(la, lo, y, z) : 9 }; })
+  const L = E.filter(x => coffeeLike(x.tags)).map(x => { const t = x.tags || {}, y = x.lat ?? (x.center && x.center.lat), z = x.lon ?? (x.center && x.center.lon); const nm = t['name:ja'] || t.name || t['brand:ja'] || t.brand || ''; const br = t['branch:ja'] || t.branch || ''; return { n: nm + (br && !nm.includes(br) ? ' ' + br : ''), b: t['brand:ja'] || t.brand || '', k: t.shop === 'coffee' || t.craft === 'coffee_roaster' ? '豆の販売店' : t.amenity === 'cafe' ? 'カフェ' : t.shop === 'tea' ? 'お茶・コーヒー' : '喫茶・その他', d: y ? kmOf(la, lo, y, z) : 9 }; })
     .filter(x => x.n).sort((a, b) => a.d - b.d);
   const seen = new Set(); const U = L.filter(x => seen.has(x.n) ? false : (seen.add(x.n), true)).slice(0, 150);
   ss.set(k, U); return U;
@@ -361,7 +372,7 @@ function shopPicker(form) {
     try {
       const iso = 'JP-' + String(+ps.value + 1).padStart(2, '0');
       const E = await overpass(`[out:json][timeout:40];area["ISO3166-2"="${iso}"]->.a;(nwr(area.a)[name~"${qq}",i][amenity];nwr(area.a)[name~"${qq}",i][shop];nwr(area.a)[brand~"${qq}",i][amenity];);out center tags 60;`, 45000);
-      const seen = new Set(); const L = E.map(x => { const t = x.tags || {}; const nm = (t['name:ja'] || t.name || t.brand || ''); const br = t['branch:ja'] || t.branch || ''; return { n: nm + (br && !nm.includes(br) ? ' ' + br : ''), k: [t['addr:city'], t['addr:quarter'] || t['addr:suburb']].filter(Boolean).join('') || (t.amenity === 'cafe' ? 'カフェ' : 'お店'), d: -1 }; }).filter(x => x.n && !seen.has(x.n) && seen.add(x.n));
+      const seen = new Set(); const L = E.filter(x => coffeeLike(x.tags)).map(x => { const t = x.tags || {}; const nm = (t['name:ja'] || t.name || t.brand || ''); const br = t['branch:ja'] || t.branch || ''; return { n: nm + (br && !nm.includes(br) ? ' ' + br : ''), k: [t['addr:city'], t['addr:quarter'] || t['addr:suburb']].filter(Boolean).join('') || (t.amenity === 'cafe' ? 'カフェ' : 'お店'), d: -1 }; }).filter(x => x.n && !seen.has(x.n) && seen.add(x.n));
       res.replaceChildren(el('p', 'sub', `「${q}」の検索結果（${L.length}件）`));
       if (!L.length) res.append(el('p', 'note', '見つかりませんでした。下の欄に手入力してください。'));
       L.forEach(x => res.append(cfBtn(x)));
