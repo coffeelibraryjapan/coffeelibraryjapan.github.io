@@ -364,3 +364,21 @@ if (cb) {
   });
   load();
 }
+
+/* お問い合わせ（運営者だけが読める） */
+(() => {
+  const f = document.getElementById('contactf'); if (!f) return;
+  const m = f.querySelector('.cmsg');
+  f.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const g = (k) => (f.elements[k].value || '').trim();
+    const text = g('text');
+    if (text.length < 5) { m.textContent = '内容を5文字以上で書いてください。'; return; }
+    const b = f.querySelector('button'); b.disabled = true; m.textContent = '送信しています…';
+    try {
+      await addDoc(collection(db, 'contacts'), { kind: g('kind').slice(0, 30), name: g('name').slice(0, 30), mail: g('mail').slice(0, 100), text: text.slice(0, 2000), page: location.href.slice(0, 200), at: serverTimestamp() });
+      f.reset(); m.textContent = '送信しました。ありがとうございます！';
+    } catch (e) { m.textContent = '送信できませんでした。時間をおいてもう一度お試しください。（' + (e.code || e.message || e) + '）'; }
+    b.disabled = false;
+  });
+})();
