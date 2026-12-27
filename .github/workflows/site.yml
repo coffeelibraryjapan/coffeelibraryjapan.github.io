@@ -1,7 +1,8 @@
 name: site
 on:
   push:
-    paths: ['site.zip']
+    paths: ['**.zip', '.github/workflows/site.yml']
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -10,7 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          unzip -o site.zip && rm site.zip
+          for f in *.zip; do [ -e "$f" ] || continue; unzip -o "$f" && rm "$f"; done
           git config user.name bot
           git config user.email bot@users.noreply.github.com
-          git add -A && git commit -m site && git push
+          git add -A
+          git commit -m site || echo nochange
+          git push
