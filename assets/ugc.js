@@ -24,7 +24,7 @@ const PROMPT = `これらの写真は、同じ1つのコーヒー豆の袋の表
  "price": 値段と容量（例 "200g 890円"、写っていなければ ""）,
  "A": 酸味 1〜5, "B": 苦味 1〜5, "K": コク 1〜5（袋に味の目安やチャートがはっきり書いてあるときだけ整数で。書いてなければ 0）}
 写っていない情報を作り話で埋めないでください。`;
-async function readBag(urls, step) {
+async function readBag(urls, step, extra) {
   if (!ai) throw new Error('no-ai');
   if (appCheck) { step && step('いたずら防止を確認しています…'); try { await timeout(getToken(appCheck), 20000, 'いたずら防止の確認'); } catch (e) { throw new Error('いたずら防止の確認に失敗：' + ((e && e.message) || e)); } }
   const small = await Promise.all(urls.map(u => new Promise(ok => { const i = new Image(); i.onload = () => { const r = Math.min(1, 640 / Math.max(i.naturalWidth, i.naturalHeight)); const c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * r); c.height = Math.round(i.naturalHeight * r); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.7)); }; i.onerror = () => ok(u); i.src = u; })));
@@ -35,7 +35,7 @@ async function readBag(urls, step) {
     const tick = setInterval(() => step && step(`写真から豆の情報を読み取っています…（${Math.round((Date.now() - t0) / 1000)}秒）`), 1000);
     try {
       const model = getGenerativeModel(ai, { model: m, generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } });
-      const r = await timeout(model.generateContent([PROMPT, ...parts]), 25000, 'AIの読み取り');
+      const r = await timeout(model.generateContent([PROMPT + (extra || ''), ...parts]), 25000, 'AIの読み取り');
       clearInterval(tick);
       const t = r.response.text().replace(/^```json|```$/g, '').trim();
       return JSON.parse(t);
@@ -129,6 +129,16 @@ if (box) {
   const bean = box.dataset.bean, beanName = box.dataset.name;
   const list = $('.rvlist', box), sum = $('.rvsum', box), form = $('form', box), msg = $('.msg', box);
   const ph = photoField(form);
+  const mp = el('div', 'mphotos'); sum.after(mp);
+  getDocs(query(collection(db, 'beans'), where('match', '==', bean), limit(30))).then(snap => {
+    const P = snap.docs.map(d => d.data());
+    const n = P.reduce((s, c) => s + photosOf(c).length, 0);
+    if (!n) return;
+    mp.append(el('h3', null, `みんなが撮った写真（${n}枚）`));
+    P.forEach(c => mp.append(gallery(c, beanName)));
+    const info = P.filter(c => c.flavor).slice(0, 3);
+    if (info.length) { const ul = el('ul', 'minfo'); info.forEach(c => ul.append(el('li', null, `${c.by || '名無し'}さん：${c.flavor}`))); mp.append(ul); }
+  }).catch(() => {});
   async function load() {
     list.replaceChildren(el('li', 'note', '読み込み中…'));
     try {
@@ -165,12 +175,24 @@ if (latest) {
   }).catch(() => latest.replaceChildren(el('li', 'note', '口コミを読み込めませんでした。')));
 }
 
+/* ---- 図鑑の豆リスト（照合用） ---- */
+const ROOT = (() => { const l = document.querySelector('link[href*="assets/style.css"]'); return l ? l.getAttribute('href').replace(/assets\/style\.css.*$/, '') : ''; })();
+let CAT = null;
+const catalog = async () => { if (CAT) return CAT; try { CAT = await (await fetch(ROOT + 'assets/beans.json')).json(); } catch (e) { CAT = []; } return CAT; };
+const catPrompt = L => `
+
+【図鑑リスト】（ID｜お店｜豆の名前）
+${L.map(c => c.s + '｜' + c.b + '｜' + c.n).join('\n')}
+
+上の図鑑リストの中に、写真と同じ商品があれば、そのIDを "match" キーに入れてください（同じお店で、名前が同じ意味のもの。英語とカタカナ、「ブレンド」の有無などの表記ゆれは同じとみなす）。確信がなければ "match": "" にしてください。`;
+
 /* ---- 豆カード ---- */
 const barEl = (l, v) => { const d = el('div', 'bar'); const i = el('i'); const b = el('b'); b.style.width = (v * 20) + '%'; i.append(b); d.append(el('span', null, l), i, el('em', null, ['とても控えめ', '控えめ', 'ほどよい', 'しっかり', 'とても強い'][v - 1])); return d; };
 function beanCard(c) {
   const a = el('div', 'card');
   if (photosOf(c).length) a.append(gallery(c, c.name));
   a.append(el('span', 'sh', c.shop), el('strong', null, c.name));
+  if (c.match && /^[a-z]+-\d{3}$/.test(c.match)) { const l = el('a', 'mlink', '図鑑のページを見る →'); l.href = ROOT + 'beans/' + c.match + '.html'; a.append(l); }
   const tg = el('span', 'tg'); tg.append(el('span', null, GW[c.roast] || '焙煎度不明')); if (c.origin) tg.append(el('span', null, c.origin)); a.append(tg);
   const tv = [['酸味', c.A], ['苦味', c.B], ['コク', c.K]].filter(x => x[1] >= 1 && x[1] <= 5);
   if (tv.length) { const bs = el('div', 'bars'); tv.forEach(x => bs.append(barEl(x[0], x[1]))); a.append(bs); } else a.append(el('span', 'mt', '味の評価：不明'));
@@ -192,17 +214,31 @@ const cb = $('#community');
 if (cb) {
   const list = $('.cblist', cb), form = $('form', cb), msg = $('.msg', cb), ai_st = $('.aist', cb);
   const lv = n => { const v = Math.round(+n); return v >= 1 && v <= 5 ? v : 0; };
+  const mbox = el('div', 'mbox'); mbox.hidden = true; ai_st.after(mbox);
+  let matchSlug = '';
+  function setMatch(c) {
+    mbox.replaceChildren(); matchSlug = '';
+    if (!c) { mbox.hidden = true; return; }
+    const lab = el('label', 'mchk'); const cb2 = el('input'); cb2.type = 'checkbox'; cb2.checked = true;
+    cb2.onchange = () => matchSlug = cb2.checked ? c.s : '';
+    const a = el('a', null, `${c.b}／${c.n}`); a.href = ROOT + 'beans/' + c.s + '.html'; a.target = '_blank';
+    lab.append(cb2, el('span', null, '図鑑の '), a, el('span', null, ' と同じ豆として、そのページにも写真を載せる'));
+    mbox.append(lab); mbox.hidden = false; matchSlug = c.s;
+  }
   const ph = photoField(form, async data => {
     if (!ai) return;
     ai_st.textContent = '写真から豆の情報を読み取っています…（10秒ほど）';
     try {
-      const r = await readBag(data, t => ai_st.textContent = t);
+      const L = await catalog();
+      const r = await readBag(data, t => ai_st.textContent = t, L.length ? catPrompt(L) : '');
       if (r.coffee === false) { ai_st.textContent = 'コーヒー豆の袋が見つかりませんでした。文字がはっきり写った写真を選ぶか、手で入力してください。'; return; }
       const put = (k, v, max) => { if (v != null && String(v).trim() && !bad(String(v))) form[k].value = String(v).trim().slice(0, max); };
       put('shop', r.shop, 40); put('name', r.name, 60); put('origin', r.origin, 60); put('flavor', r.flavor, 200); put('price', r.price, 30);
       form.roast.value = [1, 2, 3].includes(+r.roast) ? String(+r.roast) : '0';
       form.A.value = String(lv(r.A)); form.B.value = String(lv(r.B)); form.K.value = String(lv(r.K));
-      ai_st.textContent = '読み取りました！内容を確認して、違うところは直してから「登録する」を押してください。';
+      const hit = L.find(c => c.s === r.match);
+      setMatch(hit || null);
+      ai_st.textContent = hit ? `読み取りました！図鑑の「${hit.b}／${hit.n}」と同じ豆のようです。写真はその豆のページにも載ります。内容を確認して「登録する」を押してください。` : '読み取りました！内容を確認して、違うところは直してから「登録する」を押してください。';
     } catch (e) {
       ai_st.textContent = '自動の読み取りが使えませんでした。お手数ですが手で入力してください。（理由：' + String((e && e.message) || e).replace(/^FirebaseError:\s*/, '').slice(0, 220) + '）';
     }
@@ -222,12 +258,13 @@ if (cb) {
     const v = k => form[k].value.trim();
     const d = { shop: v('shop').slice(0, 40), name: v('name').slice(0, 60), origin: v('origin').slice(0, 60), flavor: v('flavor').slice(0, 200), price: v('price').slice(0, 30), by: (v('by') || '名無し').slice(0, 20), at: serverTimestamp() };
     for (const k of ['roast', 'A', 'B', 'K']) { const n = +v(k); if (n) d[k] = n; }
+    if (matchSlug) d.match = matchSlug;
     if (!d.shop || !d.name) return msg.textContent = 'お店と豆の名前を入れてください。';
     if ([d.shop, d.name, d.origin, d.flavor, d.price, d.by].some(bad)) return msg.textContent = 'URLや一部の言葉は書き込めません。';
     if (wait()) return msg.textContent = '続けての投稿は30秒ほど待ってからお願いします。';
     const p = ph.get(); if (p.length) d.photos = p;
     const btn = $('button', form); btn.disabled = true; msg.textContent = '送信中…';
-    try { await addDoc(collection(db, 'beans'), d); mark(); form.reset(); ph.reset(); msg.textContent = '登録しました。ありがとうございます！'; load(); }
+    try { await addDoc(collection(db, 'beans'), d); mark(); form.reset(); ph.reset(); setMatch(null); msg.textContent = '登録しました。ありがとうございます！'; load(); }
     catch (e) { msg.textContent = errMsg(e); }
     btn.disabled = false;
   });

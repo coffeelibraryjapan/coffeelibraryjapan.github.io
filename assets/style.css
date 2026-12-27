@@ -148,3 +148,4 @@ input[type=range]{width:100%;accent-color:var(--acc);height:36px}
 .fab:hover{filter:brightness(1.05)}
 body.comm .fab{display:none}
 .grecaptcha-badge{bottom:84px!important}
+.mbox{background:#fff6ea;border:1px solid #f0d8b8;border-radius:14px;padding:12px 14px;font-size:14px}.mchk{display:flex;flex-wrap:wrap;gap:4px;align-items:center;color:var(--ink)!important}.mchk input{width:22px;height:22px}.mchk a{font-weight:700}.mlink{font-size:13px;font-weight:700;color:var(--acc)}.mphotos h3{font-size:16px;margin:12px 0 4px}.minfo{margin:6px 0 0;padding-left:1.2em;font-size:14px;color:var(--mute)}
