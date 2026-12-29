@@ -657,3 +657,4 @@ a.shopc{display:block;border:0;padding:0;text-align:center}.shopc::after,.shopc:
 @media(min-width:821px){.sph{margin:16px 0 0}.sph0{padding:10px 20%}.spg:not(.many) img{max-height:460px}.spg.many img{width:40%}.tiles.t3{gap:22px}}
 .card[hidden],.sgrp[hidden]{display:none!important}.phform .pv{display:block}.phform .pv img{width:100%!important;height:auto!important;max-width:320px!important}.phform button.btn,.sact button{border-radius:0;cursor:pointer;font-family:inherit}.phform button.btn{border:0}
 .sph0{overflow:hidden;background:#ececec}
+.btn.long{height:auto;padding:14px 16px;line-height:1.6;letter-spacing:0;text-align:center;max-width:460px;flex-wrap:wrap}.tool.sub{scroll-margin-top:80px}.tool.sub .spec{margin:14px 0}.tool.sub .spec th{width:7em;white-space:nowrap}
