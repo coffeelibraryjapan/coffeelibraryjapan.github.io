@@ -84,8 +84,43 @@
   }
 
   /* ===== さがす ===== */
-  var norm=function(s){return String(s).normalize('NFKC').toLowerCase().replace(/[ぁ-ん]/g,function(c){return String.fromCharCode(c.charCodeAt(0)+96)})};
-  var idx=function(c){return c._||(c._=norm([c.n,c.b,c.o,c.p,c.f,c.l,GW[c.g],c.d?'デカフェ カフェインレス':''].join(' ')))};
+  /* ===== 検索：読み方・言いかえ・打ち間違いに強くする ===== */
+  var AL={starbucks:'スターバックス スタバ starbucks スタバックス',tullys:'タリーズ tullys tully\'s',doutor:'ドトール doutor',bluebottle:'ブルーボトル bluebottle ブルボ',verve:'ヴァーヴ バーブ verve ヴァーブ',ogawa:'小川珈琲 おがわ ogawa',woodberry:'ウッドベリー woodberry',onibus:'オニバス onibus オニブス',kaldi:'カルディ kaldi カルデイ',sarutahiko:'猿田彦珈琲 さるたひこ sarutahiko',maruyama:'丸山珈琲 まるやま maruyama',lightup:'ライトアップ lightup',glitch:'グリッチ glitch',leaves:'リーブス リーヴス leaves',kurasu:'クラス kurasu',muji:'無印良品 むじるしりょうひん むじるし 無印 muji',seijoishii:'成城石井 せいじょういしい seijoishii',keycoffee:'キーコーヒー keycoffee',ucc:'ucc 上島珈琲 うえしま ゆーしーしー',katocoffee:'加藤珈琲店 かとう honu ほぬ kato',yanaka:'やなか珈琲 谷中 yanaka',sawai:'澤井珈琲 さわい 沢井 sawai',saza:'サザコーヒー saza',tonya:'珈琲問屋 とんや 問屋 tonya freshroaster フレッシュロースター',horiguchi:'堀口珈琲 ほりぐち horiguchi',nanbanya:'南蛮屋 なんばんや nanbanya',coffeeroastsai:'サイ coffeeroastsai コーヒーローストサイ',koroan:'香炉庵 こうろあん koroan',twentyseven:'27 トゥエンティセブン にじゅうなな twentyseven',kagurazaka:'神楽坂珈琲焙煎所 かぐらざか kagurazaka',philocoffea:'フィロコフィア philocoffea',kimameya:'生豆屋 きまめや kimameya',redpoison:'レッドポイズン redpoison',obscura:'オブスキュラ obscura',passage:'パッセージ passage',nanocoffee:'ナノコーヒー nanocoffee',fuglen:'フグレン fuglen',singleo:'シングルオー singleo',lush:'ラッシュ lush',february:'フェブラリー february'};
+  var YM=[['深煎','ふかいり'],['中煎','ちゅういり'],['浅煎','あさいり'],['酸味','さんみ'],['苦味','にがみ'],['甘','あまい'],['紅茶','こうちゃ'],['柑橘','かんきつ'],['黒糖','こくとう'],['有機','ゆうき オーガニック'],['洋梨','ようなし'],['白桃','はくとう もも'],['黄桃','おうとう もも'],['台湾','たいわん'],['雲南','うんなん ちゅうごく'],['生豆','なままめ'],['昭和','しょうわ'],['京都','きょうと'],['農園','のうえん'],['果実','かじつ フルーツ'],['花','はな フローラル'],['香','かおり'],['濃厚','のうこう'],['定番','ていばん'],['将軍','しょうぐん'],['赤ワイン','あかわいん'],['緑茶','りょくちゃ'],['茜','あかね'],['冬','ふゆ'],['東ティモール','ひがしティモール'],['カカオ','チョコ'],['タンザニア','キリマンジャロ'],['カフェインレス','デカフェ']];
+  var key=function(s){return String(s).normalize('NFKC').toLowerCase().replace(/[ぁ-ゖ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)+96)})
+    .replace(/ヴァ/g,'バ').replace(/ヴィ/g,'ビ').replace(/ヴェ/g,'ベ').replace(/ヴォ/g,'ボ').replace(/ヴ/g,'ブ').replace(/ヂ/g,'ジ').replace(/ヅ/g,'ズ').replace(/ディ/g,'デ').replace(/グァテ|ガテ/g,'グアテ')
+    .replace(/珈琲|coffee|コオヒイ/g,'コーヒー').replace(/roaster[sy]*/g,'ロースター').replace(/沢/g,'澤').replace(/炒/g,'煎')
+    .replace(/[ァィゥェォャュョッヮ]/g,function(c){return 'アイウエオヤユヨツワ'['ァィゥェォャュョッヮ'.indexOf(c)]}).replace(/[ー\-‐–—―~・&.,'’"“”()\[\]「」『』／\/#＋+!！?？\s]/g,'')};
+  var slugS=function(c){return c.s.replace(/-\d+$/,'')};
+  var idx=function(c){if(c._)return c._;var t=[c.n,c.b,c.o,c.p,c.f,c.l,GW[c.g],c.d?'デカフェ カフェインレス ディカフェ':'',c.v.replace(/-.*/,'')].join(' ');YM.forEach(function(y){if(t.indexOf(y[0])>=0)t+=' '+y[1]});
+    c.k=key(c.n);return c._='|'+(t+' '+(AL[slugS(c)]||'')).split(/\s+/).map(key).concat([c.k,key(c.o),key(c.b)]).filter(Boolean).join('|')+'|'};
+  var GEN=/^(コヒ|コヒマメ|マメ|ロスタ|カフエ|オミセ|店)$/,TAIL=/(コヒロスタ|コヒマメ|コヒ店|コヒ|ロスタ|ノマメ|マメ|店|ショツプ|カフエ)$/;
+  /* 1語を、その語・語尾を取った語・2つに分けた語、の順でためす */
+  var has=function(t,w){if(t.indexOf(w)>=0)return true;var x=w.replace(TAIL,'');if(x!==w&&x.length>1&&t.indexOf(x)>=0)return true;for(var i=2;i<=w.length-2;i++){var y=w.slice(i);if(t.indexOf(w.slice(0,i))>=0&&(t.indexOf(y)>=0||(y[0]==='ノ'&&y.length>2&&t.indexOf(y.slice(1))>=0)))return true}return false};
+  var words=function(s){var a=String(s).split(/[\s　]+/).map(key).filter(Boolean),b=a.filter(function(w){return !GEN.test(w)});return b.length?b:[]};
+  var shopHit=function(L,x){var y=x.replace(TAIL,'')||x;return L.filter(function(c){return (c.b+' '+(AL[slugS(c)]||'')).split(/\s+/).some(function(a){a=key(a);return a.length>1&&(a===x||a===y||a.replace(TAIL,'')===y)})})};
+  var hit=function(L,w){var r=w.slice();for(var n=0;n<w.length;n++){var S=shopHit(L,w[n]);if(S.length){L=S;r.splice(r.indexOf(w[n]),1)}}w=r;if(!w.length)return L.slice();var a=w.map(function(x){return [x,x.replace(TAIL,'')]});var st=L.filter(function(c){var t=idx(c);return a.every(function(p){return t.indexOf(p[0])>=0||(p[1].length>1&&t.indexOf(p[1])>=0)})});return st.length?st:L.filter(function(c){var t=idx(c);return w.every(function(x){return has(t,x)})})};
+  var VOC=null,voc=function(L){if(VOC)return VOC;var m={},add=function(l,k,n,al){if(!l||key(l).length<2)return;var o=m[l]||(m[l]={l:l,k:k,n:0,a:[]});o.n+=n;[l].concat(al||[]).forEach(function(x){x=key(x);if(x.length>1&&o.a.indexOf(x)<0)o.a.push(x)})};
+    L.forEach(function(c){add(c.b,'お店',3,(AL[slugS(c)]||'').split(' '));String(c.o).replace(/グァテ/g,'グアテ').replace(/（.*?）|ほか|中心|他|記載なし|ブレンド.*/g,'').split(/[・\s]+/).forEach(function(o){if(!/県|州|島$/.test(o))add(o,'産地',2)});add(c.n,'豆',1)});
+    [['浅煎り','あさいり'],['中煎り','ちゅういり'],['深煎り','ふかいり'],['デカフェ','カフェインレス'],['チョコ','ちょこれーと'],['ナッツ',''],['キャラメル',''],['ベリー',''],['柑橘','かんきつ'],['フローラル','はなのかおり'],['紅茶','こうちゃ'],['オーガニック','ゆうき'],['ゲイシャ',''],['モカ',''],['マンデリン',''],['キリマンジャロ',''],['ブルーマウンテン','ぶるまん'],['エスプレッソ',''],['アイスコーヒー','水出し みずだし'],['ナチュラル',''],['ウォッシュド','']].forEach(function(x){add(x[0],'味・種類',30,x[1].split(' '))});
+    return VOC=Object.keys(m).map(function(x){return m[x]})};
+  var suggest=function(L,s){var sn={},bn=0;var w=key(s);if(w.length<1||GEN.test(w))return [];var x=w.replace(TAIL,'')||w,rk={'お店':0,'産地':1,'味・種類':1,'豆':2};return voc(L).map(function(o){var b=9;o.a.forEach(function(a){var p=a.indexOf(w)===0?0:(x.length>1&&a.indexOf(x)===0)||(a.length>2&&w.indexOf(a)===0)?1:w.length>1&&a.indexOf(w)>0?2:9;if(p<b)b=p});return [b,o]}).filter(function(p){return p[0]<9&&!(p[1].k==='豆'&&key(p[1].l)===w)}).sort(function(p,q){return p[0]-q[0]||rk[p[1].k]-rk[q[1].k]||q[1].n-p[1].n||p[1].l.length-q[1].l.length}).filter(function(p){var k=key(p[1].l),n=p[1].k==='豆';if(sn[k]||(n&&++bn>3))return false;return sn[k]=1}).slice(0,6).map(function(p){return p[1]})};
+  var soft=function(s){return s.normalize('NFD').replace(/[\u3099\u309a]/g,'').replace(/ヅ/g,'ツ').replace(/ヂ/g,'チ')};
+  var dist=function(a,b){var p=[],i,k;for(i=0;i<=b.length;i++)p[i]=i;for(i=1;i<=a.length;i++){var d=p[0];p[0]=i;for(k=1;k<=b.length;k++){var t=p[k];p[k]=Math.min(p[k]+1,p[k-1]+1,d+(a[i-1]===b[k-1]?0:1));d=t}}return p[b.length]};
+  /* 見つからないとき、いちばん近い言葉をさがす */
+  var near=function(L,s){var w=words(s).join('');if(w.length<3)return null;var c=[w,w.replace(TAIL,'')].filter(function(x){return x.length>2}).map(soft),B=null,bs=.36;voc(L).forEach(function(o){o.a.forEach(function(a){a=soft(a);c.forEach(function(x){if(Math.abs(a.length-x.length)>3)return;var r=dist(x,a)/Math.max(x.length,a.length)+(o.k==='豆'?.05:0);if(r<bs){bs=r;B=o}})})});return B?B.l:null};
+  /* 検索をまとめて行う。→ {R:豆, fix:言いかえた言葉, sh:お店} */
+  var find=function(L,s){L.forEach(idx);var w=words(s),R=w.length?hit(L,w):(key(s)?L.slice():[]),fix='';if(w.length&&!R.length){fix=near(L,s)||'';if(fix){w=words(fix);R=hit(L,w)}}
+    var sh=[],seen={};if(w.length)L.forEach(function(c){var k=slugS(c);if(seen[k])return;var a='|'+(c.b+' '+(AL[k]||'')).split(/\s+/).map(key).join('|');if(w.some(function(x){var y=x.replace(TAIL,'');return y.length>1&&a.indexOf('|'+y)>=0})){seen[k]=1;sh.push([k,c.b])}});
+    var sc=function(c){return w.every(function(x){return c.k.indexOf(x)>=0})?0:1};R=R.map(function(c){return [sc(c),c.i,c]}).sort(function(a,b){return a[0]-b[0]||a[1]-b[1]}).map(function(a){return a[2]});return {R:R,fix:fix,sh:sh.slice(0,3)}};
+  var shopRow=function(sh){return sh.map(function(k){return '<a class="soi shop" href="'+ROOT+'shops/'+k[0]+'.html"><span><strong>'+esc(k[1])+'</strong><small>お店のページを見る</small></span></a>'}).join('')};
+  var areaRow=function(s){return '<a class="soi shop" href="'+ROOT+'area.html?q='+encodeURIComponent(s)+'"><span><strong>「'+esc(s)+'」を近くのお店からさがす</strong><small>東京・神奈川・埼玉・千葉のお店</small></span></a>'};
+  window.__czFind={key:key,has:has,words:words,AL:AL};
+  /* 入力中の候補 */
+  var sugBox=function(q,after,pick){var b=document.createElement('div');b.className='sug';b.hidden=true;b.setAttribute('aria-label','候補');after.after(b);
+    var draw=function(){var s=q.value;if(!s.trim()){b.hidden=true;return}beans().then(function(L){if(q.value!==s)return;var S=suggest(L,s);b.innerHTML=S.map(function(o){return '<button type="button" data-w="'+esc(o.l)+'">'+esc(o.l)+'<small>'+o.k+'</small></button>'}).join('');b.hidden=!S.length}).catch(function(){})};
+    q.addEventListener('input',draw);b.addEventListener('click',function(e){var x=e.target.closest('button');if(x){q.value=x.dataset.w;b.hidden=true;pick(x.dataset.w)}});return b};
+  $$('.top-s').forEach(function(f){sugBox(f.q,f,function(){f.submit()})});
   /* 虫眼鏡：その場で検索 */
   $$('[data-search]').forEach(function(a){a.addEventListener('click',function(ev){
     if($('#fq')){ev.preventDefault();$('#fq').focus();$('#ff').scrollIntoView({block:'center'});return}
@@ -94,25 +129,23 @@
       o.innerHTML='<div class="soin"><div class="sot"><form class="hs" action="'+ROOT+'sagasu.html" role="search"><input name="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="豆・産地・お店の名前" aria-label="検索する言葉"><button>さがす</button></form><button type="button" class="sox">閉じる</button></div><div class="sow">'+['ケニア','エチオピア','深煎り','デカフェ','チョコ','スタバ','カルディ','ブルーマウンテン'].map(function(w){return '<button type="button">'+w+'</button>'}).join('')+'</div><div class="sor" role="status"></div></div>';
       document.body.append(o);var q=o.querySelector('input'),r=o.querySelector('.sor'),sg=o.querySelector('.sow');
       var shut=function(){o.hidden=true;document.documentElement.classList.remove('lock');a.focus()};
-      var go=function(){var w=norm(q.value).split(/\s+/).filter(Boolean);sg.hidden=!!w.length;if(!w.length){r.innerHTML='';return}
-        r.innerHTML='<p class="note">さがしています…</p>';
-        beans().then(function(L){if(norm(q.value).split(/\s+/).filter(Boolean).join()!==w.join())return;var R=L.filter(function(c){var t=idx(c);return w.every(function(x){return t.indexOf(x)>=0})}),nm=function(c){return w.every(function(x){return norm(c.n).indexOf(x)>=0})?0:1};
-          R.sort(function(x,y){return nm(x)-nm(y)||x.i-y.i});
-          var sh={};L.forEach(function(c){if(w.every(function(x){return norm(c.b).indexOf(x)>=0}))sh[c.s.replace(/-\d+$/,'')]=c.b});
-          r.innerHTML=Object.keys(sh).slice(0,3).map(function(k){return '<a class="soi shop" href="'+ROOT+'shops/'+k+'.html"><span><strong>'+esc(sh[k])+'</strong><small>お店のページを見る</small></span></a>'}).join('')+R.slice(0,8).map(function(c){return '<a class="soi" href="'+ROOT+'beans/'+esc(c.s)+'.html"><img src="'+ROOT+'assets/pic/'+c.v+'.webp" width="60" height="60" alt=""><span><strong>'+esc(c.n)+'</strong><small>'+esc(c.b)+'　'+GW[c.g]+'</small></span></a>'}).join('')+(R.length?'<a class="btn soall" href="'+ROOT+'sagasu.html?q='+encodeURIComponent(q.value.trim())+'">'+R.length+'種類をすべて見る</a>':'<p class="empty">「'+esc(q.value)+'」は見つかりませんでした。言葉を短くしてみてください。</p>');
+      var go=function(){var s=q.value;sg.hidden=!!s.trim();if(!s.trim()){r.innerHTML='';return}
+        beans().then(function(L){if(q.value!==s)return;var F=find(L,s),R=F.R;
+          r.innerHTML=(F.fix?'<p class="fix">「'+esc(F.fix)+'」でさがした結果です</p>':'')+shopRow(F.sh)+R.slice(0,8).map(function(c){return '<a class="soi" href="'+ROOT+'beans/'+esc(c.s)+'.html"><img src="'+ROOT+'assets/pic/'+c.v+'.webp" width="60" height="60" alt=""><span><strong>'+esc(c.n)+'</strong><small>'+esc(c.b)+'　'+GW[c.g]+'</small></span></a>'}).join('')+(R.length?'<a class="btn soall" href="'+ROOT+'sagasu.html?q='+encodeURIComponent(F.fix||s.trim())+'">'+R.length+'種類をすべて見る</a>':'<p class="empty">「'+esc(s)+'」の豆は見つかりませんでした。</p>'+areaRow(s.trim()));
         }).catch(function(){r.innerHTML='<p class="empty">読み込めませんでした。もう一度お試しください。</p>'})};
+      sugBox(q,o.querySelector('.sot'),go);
       q.addEventListener('input',go);sg.onclick=function(e2){var b=e2.target.closest('button');if(b){q.value=b.textContent;go()}};
       o.querySelector('.sox').onclick=shut;o.addEventListener('click',function(e2){if(e2.target===o)shut()});o.addEventListener('keydown',function(e2){if(e2.key==='Escape')shut()});beans()}
     o.hidden=false;document.documentElement.classList.add('lock');var m=$('details.menu');if(m)m.open=false;o.querySelector('input').focus()})});
   var fr=$('#fr');
   if(fr){var q=$('#fq'),fs=$('#fs'),fo=$('#fo'),fm=$('#fm'),fc=$('#fc'),N=20,F={};
     try{q.value=new URLSearchParams(location.search).get('q')||''}catch(e){}
-    beans().then(function(L){L.forEach(idx);
-      var go=function(keep){if(keep!==true)N=20;var w=norm(q.value).split(/\s+/).filter(Boolean),gs=[1,2,3].filter(function(g){return F['g'+g]});
-        var R=L.filter(function(c){return w.every(function(x){return c._.indexOf(x)>=0})&&(!gs.length||gs.indexOf(c.g)>=0)&&(!F.d||c.d)&&(!fs.value||c.b===fs.value)}),o=fo.value;
-        R.sort(o==='n'?function(a,b){return a.i-b.i}:o==='p'?function(a,b){return (a.q||1e9)-(b.q||1e9)}:function(a,b){return b[o]-a[o]||a.i-b.i});
+    beans().then(function(L){var fx=document.createElement('div');fc.before(fx);sugBox(q,$('#ff'),function(){go()});
+      var go=function(keep){if(keep!==true)N=20;var s=q.value.trim(),X=s?find(L,s):{R:L.slice(),fix:'',sh:[]},gs=[1,2,3].filter(function(g){return F['g'+g]});fx.innerHTML=(X.fix?'<p class="fix">「'+esc(X.fix)+'」でさがした結果です</p>':'')+shopRow(X.sh)+(s&&!X.R.length?areaRow(s):'');
+        var R=X.R.filter(function(c){return (!gs.length||gs.indexOf(c.g)>=0)&&(!F.d||c.d)&&(!fs.value||c.b===fs.value)}),o=fo.value;
+        if(o!=='n')R.sort(o==='p'?function(a,b){return (a.q||1e9)-(b.q||1e9)}:function(a,b){return b[o]-a[o]||a.i-b.i});
         fc.textContent=R.length+'種類';fr.innerHTML=R.slice(0,N).map(function(c){return card(c)}).join('')||'<p class="empty">見つかりませんでした。言葉を短くするか、しぼり込みを外してみてください。</p>';fm.hidden=R.length<=N};
-      [q,fs,fo].forEach(function(x){x.addEventListener('input',go)});fm.onclick=function(){N+=20;go(true)};$('#ff').addEventListener('submit',function(e){e.preventDefault();go();q.blur();try{history.replaceState(null,'',q.value?'?q='+encodeURIComponent(q.value):location.pathname)}catch(x){}fc.scrollIntoView({behavior:'smooth',block:'start'})});
+      [q,fs,fo].forEach(function(x){x.addEventListener('input',go)});fm.onclick=function(){N+=20;go(true)};$('#ff').addEventListener('submit',function(e){e.preventDefault();go();q.blur();var sb=$('#ff').nextElementSibling;if(sb&&sb.className==='sug')sb.hidden=true;try{history.replaceState(null,'',q.value?'?q='+encodeURIComponent(q.value):location.pathname)}catch(x){}fc.scrollIntoView({behavior:'smooth',block:'start'})});
       $$('[data-f]').forEach(function(b){b.setAttribute('aria-pressed',false);b.onclick=function(){F[b.dataset.f]=!F[b.dataset.f];b.setAttribute('aria-pressed',F[b.dataset.f]);go()}});go();
     }).catch(function(){fc.textContent='読み込めませんでした。ページを開き直してください。'});
   }
@@ -174,8 +207,8 @@
 })();
 /* 首都圏のお店さがし */
 (function(){var ul=document.getElementById('al');if(!ul)return;var L=[].slice.call(ul.children),q=document.getElementById('aq');try{q.value=new URLSearchParams(location.search).get('q')||''}catch(e){}var c=document.getElementById('ac'),m=document.getElementById('am'),p='',f={ar:0,ah:0},lim=40,here=null;
-function norm(s){return s.toLowerCase().replace(/駅$/,'').trim()}
-function run(){var w=norm(q.value),n=0;L.forEach(function(x){var d=x.dataset,ok=(!p||d.p===p)&&(!w||d.q.indexOf(w)>=0)&&(!f.ar||d.r==='1')&&(!f.ah||d.h==='1');if(ok)n++;x.hidden=!ok||n>lim});c.textContent=n?n+'店'+(here?'（近い順）':''):'見つかりませんでした。駅名を短くするか、しぼり込みを外してみてください。';m.hidden=n<=lim}
+var Z=window.__czFind;L.forEach(function(x){var a=x.querySelector('a[href*="shops/"]'),m=a&&a.getAttribute('href').match(/shops\/([a-z0-9]+)/);x._t='|'+(x.dataset.q+' '+x.dataset.y+' '+(m&&Z.AL[m[1]]||'')).split(/\s+/).map(Z.key).join('|')+'|'+Z.key(x.dataset.q)});
+function run(){var w=Z.words(String(q.value).replace(/駅(?=\s|　|$)/g,' ')),n=0;L.forEach(function(x){var d=x.dataset,ok=(!p||d.p===p)&&w.every(function(z){return Z.has(x._t,z)})&&(!f.ar||d.r==='1')&&(!f.ah||d.h==='1');if(ok)n++;x.hidden=!ok||n>lim});c.textContent=n?n+'店'+(here?'（近い順）':''):'見つかりませんでした。駅名を短くするか、しぼり込みを外してみてください。';m.hidden=n<=lim}
 function press(b,on){b.setAttribute('aria-pressed',on?'true':'false')}
 q.addEventListener('input',function(){lim=40;run()});m.addEventListener('click',function(){lim+=80;run()});
 document.querySelectorAll('#af [data-p]').forEach(function(b){b.addEventListener('click',function(){p=b.dataset.p;lim=40;document.querySelectorAll('#af [data-p]').forEach(function(z){press(z,z===b)});run()})});
