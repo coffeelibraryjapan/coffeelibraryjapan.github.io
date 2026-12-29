@@ -496,6 +496,54 @@ const frBox = $('#fr'); if (frBox) new MutationObserver(() => decorateCards(frBo
 const art = $('article.bean');
 if (art) { const m = location.pathname.match(/beans\/([a-z]+-\d{3})\.html/); if (m) getDoc(fdoc(db, 'covers', m[1])).then(d => { const t = d.exists() && d.data().thumb; if (okPhoto(t)) { const im = $('.bhead .pic', art), fg = im && im.parentNode; if (!im) return; im.src = t; im.alt = (($('h1', art) || {}).textContent || '') + 'のパッケージ写真'; im.classList.add('real'); $('figcaption', fg).textContent = 'みんなが撮ったパッケージ写真です'; const ad = $('.addpk', fg); if (ad) ad.remove(); } }).catch(() => {}); }
 
+/* ---- お店の写真（covers に「お店-900〜905」として最大6枚） ---- */
+const SLOT = [900, 901, 902, 903, 904, 905];
+async function shopShots(ids) {
+  const out = {};
+  for (let i = 0; i < ids.length; i += 30) { try { const s = await getDocs(query(collection(db, 'covers'), where(documentId(), 'in', ids.slice(i, i + 30)))); s.forEach(d => { const t = d.data().thumb; if (okPhoto(t)) out[d.id] = t; }); } catch (e) {} }
+  return out;
+}
+/* 60,000文字までに収める */
+const fitShot = src => new Promise((ok, ng) => { const i = new Image(); i.onerror = ng; i.onload = () => { for (const m of [720, 640, 560, 480, 400]) for (const q of [0.74, 0.62, 0.5, 0.4]) { const r = Math.min(1, m / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * r); c.height = Math.round(i.naturalHeight * r); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); const d = c.toDataURL('image/jpeg', q); if (d.length < 59000) return ok(d); } ng(new Error('big')); }; i.src = src; });
+const sh = $('.shead');
+if (sh) {
+  const S = sh.dataset.shop, N = sh.dataset.name, ids = SLOT.map(n => `${S}-${n}`), box = $('.sph', sh), form = $('.phform', sh), open = $('[data-addph]', sh), msg = $('.msg', form), pv = $('.pv', form), inp = $('input[type=file]', form);
+  let have = {}, pick = null;
+  const draw = () => {
+    const L = ids.filter(i => have[i]); if (!L.length) return;
+    const w = el('div', 'spg' + (L.length > 1 ? ' many' : '')); L.forEach((i, n) => { const im = el('img'); im.src = have[i]; im.alt = `${N}の写真${n + 1}（投稿）`; w.append(im); });
+    box.replaceChildren(w, el('p', 'spc', L.length > 1 ? `みんなが撮った写真（${L.length}枚・横に動かせます）` : 'みんなが撮った写真')); box.classList.add('has');
+    if (L.length >= SLOT.length) open.hidden = true;
+  };
+  shopShots(ids).then(r => { have = r; draw(); });
+  open.onclick = () => { form.hidden = !form.hidden; if (!form.hidden) form.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  inp.onchange = async () => {
+    const f = inp.files[0]; pick = null; pv.replaceChildren(); msg.textContent = ''; if (!f) return;
+    try { pick = await fitShot(await shrink(f)); const im = el('img'); im.src = pick; im.alt = '投稿する写真'; pv.append(im); }
+    catch (e) { msg.textContent = 'この写真は使えませんでした。別の写真を選んでください。'; }
+  };
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    if (!pick) return msg.textContent = '写真を選んでください。';
+    if (!form.ok.checked) return msg.textContent = 'チェックを入れてください。';
+    if (wait()) return msg.textContent = '続けての投稿は30秒ほど待ってからお願いします。';
+    const b = $('button[type=submit]', form); b.disabled = true; msg.textContent = '写真を確認しています…';
+    let v = null;
+    try { v = await timeout(aiJSON([`この写真を「${N}」というコーヒーのお店のページに載せてよいか判定し、JSONだけを返してください。{"ok": お店の外観・店内・看板・メニュー・商品・飲み物・食べ物のどれかが写っていて、わいせつ・暴力・差別・個人情報（車のナンバー、住所、連絡先など）がなければ true、それ以外は false, "face": 本人だと分かるほど大きくはっきり写った人の顔があれば true, "why": falseの理由を20文字以内で}`, { inlineData: { data: pick.split(',')[1], mimeType: 'image/jpeg' } }], () => {}), 45000, '確認'); } catch (e) {}
+    if (v && (v.ok === false || v.face === true)) { b.disabled = false; return msg.textContent = v.face === true ? '人の顔がはっきり写っているようです。別の写真を選んでください。' : 'お店の写真ではないようです。別の写真を選んでください。'; }
+    msg.textContent = '送信中…';
+    let done = '', err = null;
+    have = { ...have, ...(await shopShots(ids)) };
+    for (const i of ids) { if (have[i]) continue; try { await setDoc(fdoc(db, 'covers', i), { thumb: pick, at: serverTimestamp() }); done = i; break; } catch (e) { err = e; if (!e || e.code !== 'permission-denied') break; } }
+    b.disabled = false;
+    if (!done) return msg.textContent = ids.every(i => have[i]) ? 'このお店の写真はいっぱいになりました（6枚まで）。' : errMsg(err);
+    mark(); have[done] = pick; draw(); form.reset(); pv.replaceChildren(); pick = null; form.hidden = true; box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const p = el('p', 'spok', '投稿しました。ありがとうございます！'); p.setAttribute('role', 'status'); box.after(p);
+  });
+}
+const sc = [...document.querySelectorAll('.shopc[data-shop]')];
+if (sc.length) shopShots(sc.map(a => a.dataset.shop + '-900')).then(r => sc.forEach(a => { const t = r[a.dataset.shop + '-900'], im = $('.pic', a); if (t && im) { im.src = t; im.alt = a.querySelector('strong').textContent + 'の写真（投稿）'; } }));
+
 /* ---- AIに相談して探す ---- */
 async function aiJSON(prompt, step) {
   if (!ai) throw new Error('AIが使えません');

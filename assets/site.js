@@ -66,7 +66,7 @@
 
   /* ===== 図鑑帳 ===== */
   var zl=$('#zlist');
-  if(zl){var mode='all',T=[[0,'これから始める人'],[1,'はじめの一杯'],[5,'豆のたまご'],[15,'カップの常連'],[30,'味の旅人'],[60,'豆の博士'],[120,'図鑑の番人'],[300,'図鑑の主'],[828,'完全制覇']];
+  if(zl){var mode='all',T=[[0,'これから始める人'],[1,'はじめの一杯'],[5,'豆のたまご'],[15,'カップの常連'],[30,'味の旅人'],[60,'豆の博士'],[120,'図鑑の番人'],[300,'図鑑の主'],[835,'完全制覇']];
     beans().then(function(L){
       var B=[];L.forEach(function(c){var g=B.filter(function(x){return x.b===c.b})[0];if(!g)B.push(g={b:c.b,L:[]});g.L.push(c)});
       var head=function(){var x=load(),n=L.filter(function(c){return x.d[c.s]}).length,i=0;T.forEach(function(t,k){if(n>=t[0])i=k});
@@ -85,7 +85,7 @@
 
   /* ===== さがす ===== */
   /* ===== 検索：読み方・言いかえ・打ち間違いに強くする ===== */
-  var AL={starbucks:'スターバックス スタバ starbucks スタバックス',tullys:'タリーズ tullys tully\'s',doutor:'ドトール doutor',bluebottle:'ブルーボトル bluebottle ブルボ',verve:'ヴァーヴ バーブ verve ヴァーブ',ogawa:'小川珈琲 おがわ ogawa',woodberry:'ウッドベリー woodberry',onibus:'オニバス onibus オニブス',kaldi:'カルディ kaldi カルデイ',sarutahiko:'猿田彦珈琲 さるたひこ sarutahiko',maruyama:'丸山珈琲 まるやま maruyama',lightup:'ライトアップ lightup',glitch:'グリッチ glitch',leaves:'リーブス リーヴス leaves',kurasu:'クラス kurasu',muji:'無印良品 むじるしりょうひん むじるし 無印 muji',seijoishii:'成城石井 せいじょういしい seijoishii',keycoffee:'キーコーヒー keycoffee',ucc:'ucc 上島珈琲 うえしま ゆーしーしー',katocoffee:'加藤珈琲店 かとう honu ほぬ kato',yanaka:'やなか珈琲 谷中 yanaka',sawai:'澤井珈琲 さわい 沢井 sawai',saza:'サザコーヒー saza',tonya:'珈琲問屋 とんや 問屋 tonya freshroaster フレッシュロースター',horiguchi:'堀口珈琲 ほりぐち horiguchi',nanbanya:'南蛮屋 なんばんや nanbanya',coffeeroastsai:'サイ coffeeroastsai コーヒーローストサイ',koroan:'香炉庵 こうろあん koroan',twentyseven:'27 トゥエンティセブン にじゅうなな twentyseven',kagurazaka:'神楽坂珈琲焙煎所 かぐらざか kagurazaka',philocoffea:'フィロコフィア philocoffea',kimameya:'生豆屋 きまめや kimameya',redpoison:'レッドポイズン redpoison',obscura:'オブスキュラ obscura',passage:'パッセージ passage',nanocoffee:'ナノコーヒー nanocoffee',fuglen:'フグレン fuglen',singleo:'シングルオー singleo',lush:'ラッシュ lush',february:'フェブラリー february'};
+  var AL={starbucks:'スターバックス スタバ starbucks スタバックス',tullys:'タリーズ tullys tully\'s',doutor:'ドトール doutor',bluebottle:'ブルーボトル bluebottle ブルボ',verve:'ヴァーヴ バーブ verve ヴァーブ',ogawa:'小川珈琲 おがわ ogawa',woodberry:'ウッドベリー woodberry',onibus:'オニバス onibus オニブス',kaldi:'カルディ kaldi カルデイ',sarutahiko:'猿田彦珈琲 さるたひこ sarutahiko',maruyama:'丸山珈琲 まるやま maruyama',lightup:'ライトアップ lightup',glitch:'グリッチ glitch',leaves:'リーブス リーヴス leaves',kurasu:'クラス kurasu',muji:'無印良品 むじるしりょうひん むじるし 無印 muji',seijoishii:'成城石井 せいじょういしい seijoishii',keycoffee:'キーコーヒー keycoffee',ucc:'ucc 上島珈琲 うえしま ゆーしーしー',katocoffee:'加藤珈琲店 かとう honu ほぬ kato',yanaka:'やなか珈琲 谷中 yanaka',sawai:'澤井珈琲 さわい 沢井 sawai',saza:'サザコーヒー saza',tonya:'珈琲問屋 とんや 問屋 tonya freshroaster フレッシュロースター',horiguchi:'堀口珈琲 ほりぐち horiguchi',nanbanya:'南蛮屋 なんばんや nanbanya',coffeeroastsai:'サイ coffeeroastsai コーヒーローストサイ',koroan:'香炉庵 こうろあん koroan',twentyseven:'27 トゥエンティセブン にじゅうなな twentyseven',kagurazaka:'神楽坂珈琲焙煎所 かぐらざか kagurazaka',philocoffea:'フィロコフィア philocoffea',kimameya:'生豆屋 きまめや kimameya',redpoison:'レッドポイズン redpoison',obscura:'オブスキュラ obscura',passage:'パッセージ passage',nanocoffee:'ナノコーヒー nanocoffee',fuglen:'フグレン fuglen',singleo:'シングルオー singleo',lush:'ラッシュ lush',february:'フェブラリー february',kototoya:'こととや 事と屋 kototoya'};
   var YM=[['深煎','ふかいり'],['中煎','ちゅういり'],['浅煎','あさいり'],['酸味','さんみ'],['苦味','にがみ'],['甘','あまい'],['紅茶','こうちゃ'],['柑橘','かんきつ'],['黒糖','こくとう'],['有機','ゆうき オーガニック'],['洋梨','ようなし'],['白桃','はくとう もも'],['黄桃','おうとう もも'],['台湾','たいわん'],['雲南','うんなん ちゅうごく'],['生豆','なままめ'],['昭和','しょうわ'],['京都','きょうと'],['農園','のうえん'],['果実','かじつ フルーツ'],['花','はな フローラル'],['香','かおり'],['濃厚','のうこう'],['定番','ていばん'],['将軍','しょうぐん'],['赤ワイン','あかわいん'],['緑茶','りょくちゃ'],['茜','あかね'],['冬','ふゆ'],['東ティモール','ひがしティモール'],['カカオ','チョコ'],['タンザニア','キリマンジャロ'],['カフェインレス','デカフェ']];
   var key=function(s){return String(s).normalize('NFKC').toLowerCase().replace(/[ぁ-ゖ]/g,function(c){return String.fromCharCode(c.charCodeAt(0)+96)})
     .replace(/ヴァ/g,'バ').replace(/ヴィ/g,'ビ').replace(/ヴェ/g,'ベ').replace(/ヴォ/g,'ボ').replace(/ヴ/g,'ブ').replace(/ヂ/g,'ジ').replace(/ヅ/g,'ズ').replace(/ディ/g,'デ').replace(/グァテ|ガテ/g,'グアテ')
@@ -149,6 +149,13 @@
       $$('[data-f]').forEach(function(b){b.setAttribute('aria-pressed',false);b.onclick=function(){F[b.dataset.f]=!F[b.dataset.f];b.setAttribute('aria-pressed',F[b.dataset.f]);go()}});go();
     }).catch(function(){fc.textContent='読み込めませんでした。ページを開き直してください。'});
   }
+
+  /* お店ページ：焙煎・種類でしぼる */
+  var sg=$('#sg'),sgG='0',sgN=24,sgB=null,sgDraw=function(){var n=0,all=0;$$('.card',sg).forEach(function(c){var ok=sgG==='0'||c.dataset.g===sgG;if(ok)all++;c.hidden=!ok||++n>sgN});if(sgB){sgB.hidden=all<=sgN;sgB.textContent='あと'+(all-sgN)+'種類を見る'}};
+  if(sg&&sg.children.length>30){sgB=document.createElement('button');sgB.type='button';sgB.className='btn moreb';sg.after(sgB);sgB.onclick=function(){sgN=9999;sgDraw()};sgDraw()}
+  $$('.gf').forEach(function(f){f.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;$$('button',f).forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+    if(b.dataset.g!=null){sgG=b.dataset.g;if(sgN<9999)sgN=24;if(!sgB)sgN=9999;sgDraw()}
+    else $$('.sgrp').forEach(function(s){s.hidden=!!b.dataset.t&&s.dataset.t!==b.dataset.t})})});
 
   /* ===== 診断 ===== */
   var QS=[
