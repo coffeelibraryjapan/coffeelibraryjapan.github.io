@@ -39,7 +39,7 @@
   var cls=function(c){return 'r'+c.g+' t'+(c.d?'d':c.A>=4?'f':c.B>=4?'b':'m')};
   var bag=function(c){return '<img class="bag" src="'+ROOT+'assets/bean/'+('0'+c.h).slice(-2)+'.webp" width="280" height="280" alt="" loading="lazy">'};
   var pad=function(n){return ('00'+n).slice(-3)};
-  var card=function(c,why){return '<a class="card" href="'+ROOT+'beans/'+esc(c.s)+'.html">'+bag(c)+'<span class="cb"><span class="sh">No.'+pad(c.i)+'　'+esc(c.b)+'</span><strong>'+esc(c.n)+'</strong><span class="tg2">'+[GW[c.g],c.d?'デカフェ':'',esc(c.l)].filter(Boolean).join('・')+'</span><span class="tdots">'+[['酸味',c.A],['苦味',c.B],['コク',c.K]].map(function(x,i){return '<span class="k'+i+'">'+x[0]+'<i style="--v:'+x[1]+'"></i></span>'}).join('')+'</span>'+(why?'<span class="why">'+esc(why)+'</span>':'')+'<span class="mt">'+esc(c.y)+'</span></span></a>'};
+  var card=function(c,why){return '<a class="card" href="'+ROOT+'beans/'+esc(c.s)+'.html"><img class="pic" src="'+ROOT+'assets/pic/'+('0'+c.h).slice(-2)+c.v+'.webp" width="560" height="560" alt="" loading="lazy"><span class="cb"><strong>'+esc(c.n)+'</strong><span class="sh">'+esc(c.b)+'</span><span class="mt">'+[GW[c.g],c.d?'デカフェ':'',esc(c.l)].filter(Boolean).join('・')+'</span>'+(why?'<span class="why">'+esc(why)+'</span>':'')+'<span class="mt">'+esc(c.y)+'</span></span></a>'};
   var ev=function(n,d){try{window.gtag&&gtag('event',n,d||{})}catch(e){}};
   var share=function(t,u){return 'https://twitter.com/intent/tweet?text='+encodeURIComponent(t+' #コーヒー豆図鑑')+'&url='+encodeURIComponent('https://coffeelibraryjapan.github.io/'+u)};
 
@@ -148,16 +148,6 @@
   /* 長い一覧は少しずつ出す */
   $$('main .grid').forEach(function(b){if(b.id||b.children.length<=36)return;var K=[].slice.call(b.children),n=24,m=document.createElement('button');m.type='button';m.className='btn moreb';
     var d=function(){K.forEach(function(x,i){x.style.display=i<n?'':'none'});m.textContent='あと'+(K.length-n)+'種類を見る';if(n>=K.length)m.remove()};b.after(m);m.onclick=function(){n=n+48;d()};d()});
-
-  /* 豆の標本：一粒ずつ名前を出す */
-  var pl=$('#plate');
-  if(pl){var po=$('#po'),mk=$('i',pl),im=$('img',pl),last=-1,ready=null;
-    var show=function(e){var b=im.getBoundingClientRect(),m=im.currentSrc.indexOf('plate-m')>=0,cols=m?28:46;
-      (ready||(ready=beans().then(function(L){return L.slice().sort(function(a,b){return a.r-b.r})}))).then(function(L){var rows=Math.ceil(L.length/cols),cw=b.width/cols,ch=b.height/rows,x=Math.floor((e.clientX-b.left)/cw),y=Math.floor((e.clientY-b.top)/ch),n=x*rows+y,c=L[n];
-        if(x<0||y<0||x>=cols||y>=rows||!c||n===last)return;last=n;mk.style.cssText='display:block;width:'+cw*1.5+'px;height:'+ch*1.5+'px;left:'+(x*cw-cw*.25)+'px;top:'+(y*ch-ch*.25)+'px';
-        po.innerHTML='<a href="beans/'+c.s+'.html"><strong>'+esc(c.n)+'</strong><span>'+esc(c.b)+'、'+GW[c.g]+'</span></a>'})};
-    pl.addEventListener('pointermove',function(e){if(e.pointerType==='mouse')show(e)});
-    pl.addEventListener('click',function(e){if(e.pointerType==='mouse'){var a=$('a',po);if(a)a.click()}else show(e)})}
 
   /* ホーム画面に追加 */
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(function(){});

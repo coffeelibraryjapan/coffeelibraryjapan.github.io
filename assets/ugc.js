@@ -489,7 +489,7 @@ async function decorateCards(root) {
   const cards = [...(root || document).querySelectorAll('a.card[href*="beans/"]')].filter(a => !a.querySelector('.th'));
   if (!cards.length) return;
   await loadCovers(cards.map(slugOf).filter(Boolean));
-  cards.forEach(a => { const t = COVERS[slugOf(a)]; if (t && !a.querySelector('.th')) { const im = el('img', 'th'); im.src = t; im.alt = a.querySelector('strong') ? a.querySelector('strong').textContent + 'のパッケージ写真' : ''; im.loading = 'lazy'; const bg = a.querySelector('.bag'); if (bg) bg.replaceWith(im); else a.prepend(im); } });
+  cards.forEach(a => { const t = COVERS[slugOf(a)]; if (t && !a.querySelector('.th')) { const im = el('img', 'th'); im.src = t; im.alt = a.querySelector('strong') ? a.querySelector('strong').textContent + 'のパッケージ写真' : ''; im.loading = 'lazy'; const bg = a.querySelector('.pic'); if (bg) bg.replaceWith(im); else a.prepend(im); } });
 }
 decorateCards();
 const frBox = $('#fr'); if (frBox) new MutationObserver(() => decorateCards(frBox)).observe(frBox, { childList: true });
