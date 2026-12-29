@@ -233,11 +233,11 @@ function celebrate(b, a, lines, newB) {
   else bx.append(el('h2', null, '投稿ありがとう！'), el('p', 'celrk', `いまのランク：${R.n}`));
   const ul = el('ul', 'cell'); lines.forEach(x => ul.append(el('li', null, `${x[0]}　+${x[1]}`))); bx.append(ul);
   if (nx) { const pr = el('div', 'prog'); const i = el('i'); i.style.width = Math.min(100, (a - R.p) / (nx.p - R.p) * 100) + '%'; pr.append(i); bx.append(pr, el('p', 'celd', `あと${nx.p - a}ptで「${nx.n}」`)); }
-  newB.forEach(x => bx.append(el('p', 'celb', `🏅 バッジ獲得：${x.n}`)));
+  newB.forEach(x => bx.append(el('p', 'celb', `バッジ獲得：${x.n}`)));
   const row = el('div', 'celrow'); const ok = el('button', 'btn', '閉じる'); ok.type = 'button'; const lk = el('a', 'btn ghost', 'ランキングを見る'); lk.href = ROOT + 'ranking.html';
   ok.onclick = () => ov.remove(); ov.onclick = e => { if (e.target === ov) ov.remove(); };
   row.append(ok, lk); bx.append(row);
-  if (up || newB.length) { const tw = el('a', 'btn share', 'Xでシェアする'); const t = up ? `コーヒー豆図鑑で焙煎ランクが「${R.n}」に上がりました☕` : `コーヒー豆図鑑でバッジ「${newB[0].n}」をゲット🏅`; tw.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(t + ' #コーヒー豆図鑑') + '&url=' + encodeURIComponent('https://coffeelibraryjapan.github.io/ranking.html'); tw.target = '_blank'; tw.rel = 'noopener'; bx.append(tw); } ov.append(bx); document.body.append(ov);
+  if (up || newB.length) { const tw = el('a', 'btn share', 'Xでシェアする'); const t = up ? `コーヒー豆図鑑で焙煎ランクが「${R.n}」に上がりました` : `コーヒー豆図鑑でバッジ「${newB[0].n}」をゲット🏅`; tw.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(t + ' #コーヒー豆図鑑') + '&url=' + encodeURIComponent('https://coffeelibraryjapan.github.io/ranking.html'); tw.target = '_blank'; tw.rel = 'noopener'; bx.append(tw); } ov.append(bx); document.body.append(ov);
   const bits = el('div', 'beans'); for (let i = 0; i < 18; i++) { const s = el('span'); s.style.left = Math.random() * 100 + '%'; s.style.animationDelay = Math.random() * .6 + 's'; s.style.setProperty('--r', (Math.random() * 720 - 360) + 'deg'); bits.append(s); } ov.append(bits);
   ok.focus();
 }
@@ -252,10 +252,10 @@ async function myCard(box) {
   hd.append(st, tx); box.append(hd);
   if (nx) { const pr = el('div', 'prog'); const i = el('i'); i.style.width = Math.min(100, (pt - R.p) / (nx.p - R.p) * 100) + '%'; pr.append(i); box.append(pr, el('p', 'mcn', `あと${nx.p - pt}ptで「${nx.n}」に焙煎アップ`)); }
   else box.append(el('p', 'mcn', '最高ランクに到達！あなたは伝説です。'));
-  if (box.classList.contains('mini')) { const a = el('a', 'mclink', 'バッジ・ランキングを見る →'); a.href = ROOT + 'ranking.html'; box.append(a); if (RANK_OFF) box.hidden = true; return; }
+  if (box.classList.contains('mini')) { const a = el('a', 'mclink', 'バッジ・ランキングを見る'); a.href = ROOT + 'ranking.html'; box.append(a); if (RANK_OFF) box.hidden = true; return; }
   const nm = el('label', 'mcname'); const inp = el('input'); inp.maxLength = 20; inp.value = inp.defaultValue = myName(); inp.placeholder = 'ニックネーム'; inp.onchange = () => { store.set('czName', inp.value.trim().slice(0, 20)); document.querySelectorAll('input[name=nm],input[name=by]').forEach(x => { if (!x.value) x.value = inp.value.trim(); }); };
   nm.append(el('span', null, 'ニックネーム'), inp); box.append(nm);
-  const bg = el('div', 'badges'); BADGES.forEach(b => { const on = b.t(A); const x = el('span', 'bdg' + (on ? ' on' : ''), (on ? '🏅 ' : '🔒 ') + b.n); x.title = b.d; bg.append(x); }); box.append(bg);
+  const bg = el('div', 'badges'); BADGES.forEach(b => { const on = b.t(A); const x = el('span', 'bdg' + (on ? ' on' : ''), (on ? '' : '') + b.n); x.title = b.d; bg.append(x); }); box.append(bg);
   const dt = el('details', 'hand'); dt.append(el('summary', null, '別のスマホ・パソコンでも続ける（引き継ぎコード）'));
   dt.append(el('p', 'note', 'このコードを別の端末で入力すると、同じランクで続けられます。人に教えないでください。'));
   const code = el('code', null, ME); dt.append(code);
@@ -284,7 +284,7 @@ document.querySelectorAll('[data-board]').forEach(b => board(b, +b.dataset.n || 
 const rt = $('#rankTable');
 if (rt) { const ul = el('ol', 'rtab'); RANKS.forEach(r => { const li = el('li'); const s = rankChip(r.p, false); li.append(s, el('span', 'pt', `${r.p}pt〜`), el('span', null, r.d)); ul.append(li); }); rt.replaceChildren(ul); }
 const bt = $('#badgeTable');
-if (bt) { const ul = el('ul', 'btab'); BADGES.forEach(b => { const li = el('li'); li.append(el('strong', null, '🏅 ' + b.n), el('span', null, b.d)); ul.append(li); }); bt.replaceChildren(ul); }
+if (bt) { const ul = el('ul', 'btab'); BADGES.forEach(b => { const li = el('li'); li.append(el('strong', null, '' + b.n), el('span', null, b.d)); ul.append(li); }); bt.replaceChildren(ul); }
 
 /* 投稿フォームの点数予告 */
 function ptPreview(form, kind, extra) {
@@ -340,7 +340,7 @@ async function cafesNear(la, lo, rad) {
 }
 function shopPicker(form) {
   const shop = form.shop; if (!shop) return;
-  const box = el('details', 'shoppick'); box.append(el('summary', null, '📍 地域からお店を選ぶ（都道府県 → 駅・店名）'));
+  const box = el('details', 'shoppick'); box.append(el('summary', null, '地域からお店を選ぶ（都道府県 → 駅・店名）'));
   const row = el('div', 'sprow');
   const ps = el('select'); ps.setAttribute('aria-label', '都道府県'); ps.append(new Option('都道府県を選ぶ', '')); PREFS.forEach((p, i) => ps.append(new Option(p, i)));
   const si = el('input'); si.type = 'search'; si.placeholder = '駅名（例：渋谷）'; si.disabled = true; si.setAttribute('aria-label', '駅名'); si.setAttribute('autocomplete', 'off');
@@ -407,7 +407,7 @@ if (box) {
   const ph = photoField(form);
   if (myName() && form.nm) form.nm.value = myName();
   let noRv = false;
-  const pio = el('p', 'pio'); pio.hidden = true; pio.append(el('b', null, '🏁 この豆の口コミはまだありません。'), el('span', null, '最初に書くと「パイオニア」ボーナス +3pt！'));
+  const pio = el('p', 'pio'); pio.hidden = true; pio.append(el('b', null, 'この豆の口コミはまだありません。'), el('span', null, '最初に書くと「パイオニア」ボーナス +3pt！'));
   $('h3', form).after(pio);
   const mini = el('div', 'mycard mini'); form.prepend(mini); myCard(mini);
   const prev = ptPreview(form, 'review', { pioneer: () => noRv });
@@ -569,12 +569,12 @@ function beanCard(c) {
   const a = el('div', 'card');
   if (photosOf(c).length) a.append(gallery(c, c.name));
   a.append(el('span', 'sh', c.shop), el('strong', null, c.name));
-  if (c.match && /^[a-z]+-\d{3}$/.test(c.match)) { const l = el('a', 'mlink', '図鑑のページを見る →'); l.href = ROOT + 'beans/' + c.match + '.html'; a.append(l); }
+  if (c.match && /^[a-z]+-\d{3}$/.test(c.match)) { const l = el('a', 'mlink', '図鑑のページを見る'); l.href = ROOT + 'beans/' + c.match + '.html'; a.append(l); }
   const tg = el('span', 'tg'); tg.append(el('span', null, GW[c.roast] || '焙煎度不明')); if (c.origin) tg.append(el('span', null, c.origin)); a.append(tg);
   const tv = [['酸味', c.A], ['苦味', c.B], ['コク', c.K]].filter(x => x[1] >= 1 && x[1] <= 5);
   if (tv.length) { const bs = el('div', 'bars'); tv.forEach(x => bs.append(barEl(x[0], x[1]))); a.append(bs); } else a.append(el('span', 'mt', '味の評価：不明'));
   if (c.flavor) a.append(el('p', 'mt', c.flavor));
-  const mt = el('span', 'mt', [c.area && '📍' + c.area, c.price, when(c.at) && when(c.at) + '登録', c.by && c.by + 'さん'].filter(Boolean).join('・')); mt.append(slot(c.uid)); a.append(mt);
+  const mt = el('span', 'mt', [c.area && c.area, c.price, when(c.at) && when(c.at) + '登録', c.by && c.by + 'さん'].filter(Boolean).join('・')); mt.append(slot(c.uid)); a.append(mt);
   return a;
 }
 const lb = $('#latestBeans');
@@ -653,7 +653,7 @@ if (cb) {
     try { const ref = await postDoc('beans', d); let gotCover = false;
       if (coverSrc) { try { const t = await thumbOf(coverSrc); await setDoc(fdoc(db, 'covers', coverFor), { thumb: t, at: serverTimestamp() }); gotCover = true; } catch (e) {} }
       award(ref, { kind: 'bean', name: d.by, shop: d.shop, bean: coverFor || '', photo: !!(d.photos && d.photos.length), cover: gotCover });
-      mark(); form.reset(); ph.reset(); setMatch(null); coverIdx = -1; if (myName()) form.by.value = myName(); if (coverFor) { msg.replaceChildren(el('span', null, '登録しました。ありがとうございます！ '), Object.assign(el('a', null, 'その豆のページで見る →'), { href: ROOT + 'beans/' + coverFor + '.html' })); } else msg.textContent = '登録しました。ありがとうございます！'; load(); }
+      mark(); form.reset(); ph.reset(); setMatch(null); coverIdx = -1; if (myName()) form.by.value = myName(); if (coverFor) { msg.replaceChildren(el('span', null, '登録しました。ありがとうございます！ '), Object.assign(el('a', null, 'その豆のページで見る'), { href: ROOT + 'beans/' + coverFor + '.html' })); } else msg.textContent = '登録しました。ありがとうございます！'; load(); }
     catch (e) { msg.textContent = errMsg(e); }
     btn.disabled = false;
   });
