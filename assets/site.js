@@ -66,7 +66,7 @@
 
   /* ===== 図鑑帳 ===== */
   var zl=$('#zlist');
-  if(zl){var mode='all',T=[[0,'これから始める人'],[1,'はじめの一杯'],[5,'豆のたまご'],[15,'カップの常連'],[30,'味の旅人'],[60,'豆の博士'],[120,'図鑑の番人'],[315,'完全制覇']];
+  if(zl){var mode='all',T=[[0,'これから始める人'],[1,'はじめの一杯'],[5,'豆のたまご'],[15,'カップの常連'],[30,'味の旅人'],[60,'豆の博士'],[120,'図鑑の番人'],[300,'図鑑の主'],[828,'完全制覇']];
     beans().then(function(L){
       var B=[];L.forEach(function(c){var g=B.filter(function(x){return x.b===c.b})[0];if(!g)B.push(g={b:c.b,L:[]});g.L.push(c)});
       var head=function(){var x=load(),n=L.filter(function(c){return x.d[c.s]}).length,i=0;T.forEach(function(t,k){if(n>=t[0])i=k});
@@ -149,3 +149,13 @@
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(function(){});
   var ip=null;addEventListener('beforeinstallprompt',function(e){e.preventDefault();ip=e;var f=$('.foot .wrap');if(!f||$('.inst'))return;var b=document.createElement('button');b.type='button';b.className='btn inst';b.textContent='アプリとしてホーム画面に追加';b.onclick=function(){ip.prompt();b.remove();ev('install_prompt')};f.prepend(b)});
 })();
+/* 首都圏のお店さがし */
+(function(){var ul=document.getElementById('al');if(!ul)return;var L=[].slice.call(ul.children),q=document.getElementById('aq'),c=document.getElementById('ac'),m=document.getElementById('am'),p='',f={ar:0,ah:0},lim=40,here=null;
+function norm(s){return s.toLowerCase().replace(/駅$/,'').trim()}
+function run(){var w=norm(q.value),n=0;L.forEach(function(x){var d=x.dataset,ok=(!p||d.p===p)&&(!w||d.q.indexOf(w)>=0)&&(!f.ar||d.r==='1')&&(!f.ah||d.h==='1');if(ok)n++;x.hidden=!ok||n>lim});c.textContent=n?n+'店'+(here?'（近い順）':''):'見つかりませんでした。駅名を短くするか、しぼり込みを外してみてください。';m.hidden=n<=lim}
+function press(b,on){b.setAttribute('aria-pressed',on?'true':'false')}
+q.addEventListener('input',function(){lim=40;run()});m.addEventListener('click',function(){lim+=80;run()});
+document.querySelectorAll('#af [data-p]').forEach(function(b){b.addEventListener('click',function(){p=b.dataset.p;lim=40;document.querySelectorAll('#af [data-p]').forEach(function(z){press(z,z===b)});run()})});
+['ar','ah'].forEach(function(i){var b=document.getElementById(i);b.addEventListener('click',function(){f[i]=f[i]?0:1;press(b,f[i]);lim=40;run()})});
+var an=document.getElementById('an');an.addEventListener('click',function(){if(!navigator.geolocation){c.textContent='この端末では現在地が使えません。駅名で探してください。';return}c.textContent='現在地を調べています…';navigator.geolocation.getCurrentPosition(function(g){here=g.coords;var R=Math.PI/180;L.forEach(function(x){var a=(x.dataset.la-here.latitude)*111,b=(x.dataset.lo-here.longitude)*111*Math.cos(here.latitude*R);x._d=Math.sqrt(a*a+b*b);x.querySelector('em').textContent='ここから約'+(x._d<1?Math.round(x._d*100)*10+'m':x._d.toFixed(1)+'km')});L.sort(function(a,b){return a._d-b._d}).forEach(function(x){ul.appendChild(x)});press(an,true);lim=40;run()},function(){c.textContent='現在地が使えませんでした。位置情報を許可するか、駅名で探してください。'},{timeout:10000,maximumAge:300000})});
+run()})();

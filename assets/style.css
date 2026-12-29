@@ -393,3 +393,14 @@ main>.quiz{border:2px solid var(--leaf)}
 .rv,main form.ugcf#add,.my{border:1px solid var(--line)}
 .my.wish{border-style:dashed}.rv{border-radius:24px}
 .card .why{line-break:strict;text-wrap:pretty}
+/* 首都圏のお店さがし */
+.alist{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.alist li{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:2px;align-content:start}
+.alist li[hidden]{display:none}
+.alist strong{font-size:16px;overflow-wrap:anywhere}.alist span,.alist em{font-size:13px;color:var(--mute);font-style:normal}
+.alist em:empty{display:none}.alist em{color:var(--acc);font-weight:700}
+.alist div{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.alist a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;color:var(--ink)}
+.alist a.has{background:#1f4d3a;border-color:#1f4d3a;color:#fff}
+.arealink{margin:12px 0}
+@media(max-width:560px){.stabs{display:grid;grid-template-columns:1fr 1fr}}
