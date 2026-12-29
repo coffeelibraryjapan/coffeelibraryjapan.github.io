@@ -494,7 +494,7 @@ async function decorateCards(root) {
 decorateCards();
 const frBox = $('#fr'); if (frBox) new MutationObserver(() => decorateCards(frBox)).observe(frBox, { childList: true });
 const art = $('article.bean');
-if (art) { const m = location.pathname.match(/beans\/([a-z]+-\d{3})\.html/); if (m) getDoc(fdoc(db, 'covers', m[1])).then(d => { const t = d.exists() && d.data().thumb; if (okPhoto(t)) { const f = el('figure', 'cover'); const im = el('img'); im.src = t; im.alt = (($('h1', art) || {}).textContent || '') + 'のパッケージ写真'; f.append(im, el('figcaption', null, 'みんなが撮ったパッケージ写真')); $('.bhead', art).after(f); } }).catch(() => {}); }
+if (art) { const m = location.pathname.match(/beans\/([a-z]+-\d{3})\.html/); if (m) getDoc(fdoc(db, 'covers', m[1])).then(d => { const t = d.exists() && d.data().thumb; if (okPhoto(t)) { const im = $('.bhead .pic', art), fg = im && im.parentNode; if (!im) return; im.src = t; im.alt = (($('h1', art) || {}).textContent || '') + 'のパッケージ写真'; im.classList.add('real'); $('figcaption', fg).textContent = 'みんなが撮ったパッケージ写真です'; const ad = $('.addpk', fg); if (ad) ad.remove(); } }).catch(() => {}); }
 
 /* ---- AIに相談して探す ---- */
 async function aiJSON(prompt, step) {
@@ -593,7 +593,7 @@ if (cb) {
   const list = $('.cblist', cb), form = $('form', cb), msg = $('.msg', cb), ai_st = $('.aist', cb);
   const lv = n => { const v = Math.round(+n); return v >= 1 && v <= 5 ? v : 0; };
   const mbox = el('div', 'mbox'); mbox.hidden = true; ai_st.after(mbox);
-  let matchSlug = '', coverIdx = -1;
+  let matchSlug = '', coverIdx = -1, preset = null;
   if (myName() && form.by) form.by.value = myName();
   const mini = el('div', 'mycard mini'); form.prepend(mini); myCard(mini);
   ptPreview(form, 'bean');
@@ -615,14 +615,20 @@ if (cb) {
       const r = await readBag(data, t => ai_st.textContent = t, L.length ? catPrompt(L) : '');
       if (r.coffee === false) { ai_st.textContent = 'コーヒー豆の袋が見つかりませんでした。文字がはっきり写った写真を選ぶか、手で入力してください。'; return; }
       const put = (k, v, max) => { if (v != null && String(v).trim() && !bad(String(v))) form[k].value = String(v).trim().slice(0, max); };
-      put('shop', r.shop, 40); put('name', r.name, 60); put('origin', r.origin, 60); put('flavor', r.flavor, 200); put('price', r.price, 30);
+      if (!preset) { put('shop', r.shop, 40); put('name', r.name, 60); } put('origin', r.origin, 60); put('flavor', r.flavor, 200); put('price', r.price, 30);
       form.roast.value = [1, 2, 3].includes(+r.roast) ? String(+r.roast) : '0';
       form.A.value = String(lv(r.A)); form.B.value = String(lv(r.B)); form.K.value = String(lv(r.K));
       coverIdx = Number.isInteger(+r.cover) && +r.cover >= 0 && +r.cover < data.length ? +r.cover : -1;
-      const hit = L.find(c => c.s === r.match);
+      const hit = L.find(c => c.s === r.match) || preset;
+      if (hit && preset && hit !== preset) { form.shop.value = hit.b; form.name.value = hit.n; }
       setMatch(hit || null);
-      ai_st.textContent = hit ? `読み取りました！図鑑の「${hit.b}／${hit.n}」と同じ豆のようです。写真はその豆のページに載ります。内容を確認して「登録する」を押してください。` : '読み取りました！内容を確認して、違うところは直してから「登録する」を押してください。';
+      ai_st.textContent = hit ? `読み取りました！図鑑の「${hit.b}／${hit.n}」と同じ豆のようです。${coverIdx >= 0 ? '仮の袋が、この写真に入れ替わります。' : '袋の正面が見つからなかったので、仮の袋のままになります。正面の写真も選ぶと入れ替わります。'}内容を確認して「登録する」を押してください。` : '読み取りました！内容を確認して、違うところは直してから「登録する」を押してください。';
     } catch (e) {
+      if (preset) {
+        ai_st.textContent = '写真の自動チェックが使えませんでした。袋の正面の写真なら、下にチェックを入れてください。';
+        const lb = el('label', 'mchk'), k = el('input'); k.type = 'checkbox'; k.onchange = () => coverIdx = k.checked ? 0 : -1; coverIdx = -1;
+        lb.append(k, el('span', null, '1枚目は、この豆の袋の正面です（仮の袋と入れ替える）')); const o = $('.fbk', mbox); if (o) o.remove(); lb.classList.add('fbk'); mbox.append(lb); return;
+      }
       ai_st.textContent = '自動の読み取りが使えませんでした。お手数ですが手で入力してください。（理由：' + String((e && e.message) || e).replace(/^FirebaseError:\s*/, '').slice(0, 220) + '）';
     }
   });
@@ -653,10 +659,12 @@ if (cb) {
     try { const ref = await postDoc('beans', d); let gotCover = false;
       if (coverSrc) { try { const t = await thumbOf(coverSrc); await setDoc(fdoc(db, 'covers', coverFor), { thumb: t, at: serverTimestamp() }); gotCover = true; } catch (e) {} }
       award(ref, { kind: 'bean', name: d.by, shop: d.shop, bean: coverFor || '', photo: !!(d.photos && d.photos.length), cover: gotCover });
-      mark(); form.reset(); ph.reset(); setMatch(null); coverIdx = -1; if (myName()) form.by.value = myName(); if (coverFor) { msg.replaceChildren(el('span', null, '登録しました。ありがとうございます！ '), Object.assign(el('a', null, 'その豆のページで見る'), { href: ROOT + 'beans/' + coverFor + '.html' })); } else msg.textContent = '登録しました。ありがとうございます！'; load(); }
+      mark(); form.reset(); ph.reset(); setMatch(null); coverIdx = -1; preset = null; if (myName()) form.by.value = myName(); if (coverFor) { msg.replaceChildren(el('span', null, '登録しました。ありがとうございます！ '), Object.assign(el('a', null, 'その豆のページで見る'), { href: ROOT + 'beans/' + coverFor + '.html' })); } else msg.textContent = '登録しました。ありがとうございます！'; load(); }
     catch (e) { msg.textContent = errMsg(e); }
     btn.disabled = false;
   });
+  const want = new URLSearchParams(location.search).get('bean');
+  if (want && /^[a-z]+-\d{3}$/.test(want)) catalog().then(L => { const c = L.find(x => x.s === want); if (!c) return; preset = c; form.shop.value = c.b; form.name.value = c.n; setMatch(c); ai_st.textContent = `「${c.b}／${c.n}」の袋の写真を選んでください。正面が写っていれば、仮の袋と入れ替わります。`; const h = $('#add') || form; h.scrollIntoView(); });
   load();
 }
 

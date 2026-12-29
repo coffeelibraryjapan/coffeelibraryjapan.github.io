@@ -37,9 +37,9 @@
   var GW={1:'浅煎り',2:'中煎り',3:'深煎り'},P=null;
   var beans=function(){return P||(P=fetch(ROOT+'assets/beans.json?v='+((me&&me.src.split('v=')[1])||'')).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(e){P=null;throw e}))};
   var cls=function(c){return 'r'+c.g+' t'+(c.d?'d':c.A>=4?'f':c.B>=4?'b':'m')};
-  var bag=function(c){return '<img class="bag" src="'+ROOT+'assets/bean/'+('0'+c.h).slice(-2)+'.webp" width="280" height="280" alt="" loading="lazy">'};
+  var bag=function(c){return '<img class="bag" src="'+ROOT+'assets/pic/'+c.v+'.webp" width="560" height="560" alt="" loading="lazy">'};
   var pad=function(n){return ('00'+n).slice(-3)};
-  var card=function(c,why){return '<a class="card" href="'+ROOT+'beans/'+esc(c.s)+'.html"><img class="pic" src="'+ROOT+'assets/pic/'+('0'+c.h).slice(-2)+c.v+'.webp" width="560" height="560" alt="" loading="lazy"><span class="cb"><strong>'+esc(c.n)+'</strong><span class="sh">'+esc(c.b)+'</span><span class="mt">'+[GW[c.g],c.d?'デカフェ':'',esc(c.l)].filter(Boolean).join('・')+'</span>'+(why?'<span class="why">'+esc(why)+'</span>':'')+'<span class="mt">'+esc(c.y)+'</span></span></a>'};
+  var card=function(c,why){return '<a class="card" href="'+ROOT+'beans/'+esc(c.s)+'.html"><img class="pic" src="'+ROOT+'assets/pic/'+c.v+'.webp" width="560" height="560" alt="" loading="lazy"><span class="cb"><strong>'+esc(c.n)+'</strong><span class="sh">'+esc(c.b)+'</span><span class="mt">'+[GW[c.g],c.d?'デカフェ':'',esc(c.l)].filter(Boolean).join('・')+'</span>'+(why?'<span class="why">'+esc(why)+'</span>':'')+'<span class="mt">'+esc(c.y)+'</span></span></a>'};
   var ev=function(n,d){try{window.gtag&&gtag('event',n,d||{})}catch(e){}};
   var share=function(t,u){return 'https://twitter.com/intent/tweet?text='+encodeURIComponent(t+' #コーヒー豆図鑑')+'&url='+encodeURIComponent('https://coffeelibraryjapan.github.io/'+u)};
 
@@ -114,7 +114,7 @@
     ice:['きりっとアイス派','冷たくしてもぼやけない、後味のよい苦味が好きなタイプ。',1.7,4,3.6,'b3'],
     decaf:['夜ふかしデカフェ派','時間を気にせず飲みたいタイプ。カフェインを抜いた豆から選びました。',2,3.2,3.2,'d2'],
     trip:['きまぐれ冒険派','決まった味より、新しい出会いが好きなタイプ。個性の強い豆を選びました。',3.8,2.4,3,'f1']};
-  var tb=function(k){var t=TY[k][5];return '<img class="bag xl" src="'+ROOT+'assets/bean/'+{1:'02',2:'06',3:'11'}[t[1]]+'.webp" width="280" height="280" alt="">'};
+  var tb=function(k){return '<img class="bag xl" src="'+ROOT+'assets/pic/'+{fruit:'ethiopia-10',balance:'blend-20',nuts:'brazil-20',bitter:'indonesia-30',milk:'blend-32',ice:'colombia-30',decaf:'decaf-20',trip:'kenya-10'}[k]+'.webp" width="560" height="560" alt="">'};
   var typeOf=window.__czType=function(a){
     if(a[0]==='night'&&a[1]!=='ice')return 'decaf';
     if(a[1]==='milk')return 'milk';
