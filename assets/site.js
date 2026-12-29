@@ -84,16 +84,35 @@
   }
 
   /* ===== さがす ===== */
+  var norm=function(s){return String(s).normalize('NFKC').toLowerCase().replace(/[ぁ-ん]/g,function(c){return String.fromCharCode(c.charCodeAt(0)+96)})};
+  var idx=function(c){return c._||(c._=norm([c.n,c.b,c.o,c.p,c.f,c.l,GW[c.g],c.d?'デカフェ カフェインレス':''].join(' ')))};
+  /* 虫眼鏡：その場で検索 */
+  $$('[data-search]').forEach(function(a){a.addEventListener('click',function(ev){
+    if($('#fq')){ev.preventDefault();$('#fq').focus();$('#ff').scrollIntoView({block:'center'});return}
+    ev.preventDefault();var o=$('#so');
+    if(!o){o=document.createElement('div');o.id='so';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','コーヒー豆を検索');
+      o.innerHTML='<div class="soin"><div class="sot"><form class="hs" action="'+ROOT+'sagasu.html" role="search"><input name="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="豆・産地・お店の名前" aria-label="検索する言葉"><button>さがす</button></form><button type="button" class="sox">閉じる</button></div><div class="sow">'+['ケニア','エチオピア','深煎り','デカフェ','チョコ','スタバ','カルディ','ブルーマウンテン'].map(function(w){return '<button type="button">'+w+'</button>'}).join('')+'</div><div class="sor" role="status"></div></div>';
+      document.body.append(o);var q=o.querySelector('input'),r=o.querySelector('.sor'),sg=o.querySelector('.sow');
+      var shut=function(){o.hidden=true;document.documentElement.classList.remove('lock');a.focus()};
+      var go=function(){var w=norm(q.value).split(/\s+/).filter(Boolean);sg.hidden=!!w.length;if(!w.length){r.innerHTML='';return}
+        r.innerHTML='<p class="note">さがしています…</p>';
+        beans().then(function(L){if(norm(q.value).split(/\s+/).filter(Boolean).join()!==w.join())return;var R=L.filter(function(c){var t=idx(c);return w.every(function(x){return t.indexOf(x)>=0})}),nm=function(c){return w.every(function(x){return norm(c.n).indexOf(x)>=0})?0:1};
+          R.sort(function(x,y){return nm(x)-nm(y)||x.i-y.i});
+          var sh={};L.forEach(function(c){if(w.every(function(x){return norm(c.b).indexOf(x)>=0}))sh[c.s.replace(/-\d+$/,'')]=c.b});
+          r.innerHTML=Object.keys(sh).slice(0,3).map(function(k){return '<a class="soi shop" href="'+ROOT+'shops/'+k+'.html"><span><strong>'+esc(sh[k])+'</strong><small>お店のページを見る</small></span></a>'}).join('')+R.slice(0,8).map(function(c){return '<a class="soi" href="'+ROOT+'beans/'+esc(c.s)+'.html"><img src="'+ROOT+'assets/pic/'+c.v+'.webp" width="60" height="60" alt=""><span><strong>'+esc(c.n)+'</strong><small>'+esc(c.b)+'　'+GW[c.g]+'</small></span></a>'}).join('')+(R.length?'<a class="btn soall" href="'+ROOT+'sagasu.html?q='+encodeURIComponent(q.value.trim())+'">'+R.length+'種類をすべて見る</a>':'<p class="empty">「'+esc(q.value)+'」は見つかりませんでした。言葉を短くしてみてください。</p>');
+        }).catch(function(){r.innerHTML='<p class="empty">読み込めませんでした。もう一度お試しください。</p>'})};
+      q.addEventListener('input',go);sg.onclick=function(e2){var b=e2.target.closest('button');if(b){q.value=b.textContent;go()}};
+      o.querySelector('.sox').onclick=shut;o.addEventListener('click',function(e2){if(e2.target===o)shut()});o.addEventListener('keydown',function(e2){if(e2.key==='Escape')shut()});beans()}
+    o.hidden=false;document.documentElement.classList.add('lock');var m=$('details.menu');if(m)m.open=false;o.querySelector('input').focus()})});
   var fr=$('#fr');
   if(fr){var q=$('#fq'),fs=$('#fs'),fo=$('#fo'),fm=$('#fm'),fc=$('#fc'),N=20,F={};
     try{q.value=new URLSearchParams(location.search).get('q')||''}catch(e){}
-    var norm=function(s){return String(s).normalize('NFKC').toLowerCase().replace(/[ぁ-ん]/g,function(c){return String.fromCharCode(c.charCodeAt(0)+96)})};
-    beans().then(function(L){L.forEach(function(c){c._=norm([c.n,c.b,c.o,c.p,c.f,c.l,GW[c.g],c.d?'デカフェ カフェインレス':''].join(' '))});
+    beans().then(function(L){L.forEach(idx);
       var go=function(keep){if(keep!==true)N=20;var w=norm(q.value).split(/\s+/).filter(Boolean),gs=[1,2,3].filter(function(g){return F['g'+g]});
         var R=L.filter(function(c){return w.every(function(x){return c._.indexOf(x)>=0})&&(!gs.length||gs.indexOf(c.g)>=0)&&(!F.d||c.d)&&(!fs.value||c.b===fs.value)}),o=fo.value;
         R.sort(o==='n'?function(a,b){return a.i-b.i}:o==='p'?function(a,b){return (a.q||1e9)-(b.q||1e9)}:function(a,b){return b[o]-a[o]||a.i-b.i});
         fc.textContent=R.length+'種類';fr.innerHTML=R.slice(0,N).map(function(c){return card(c)}).join('')||'<p class="empty">見つかりませんでした。言葉を短くするか、しぼり込みを外してみてください。</p>';fm.hidden=R.length<=N};
-      [q,fs,fo].forEach(function(x){x.addEventListener('input',go)});fm.onclick=function(){N+=20;go(true)};
+      [q,fs,fo].forEach(function(x){x.addEventListener('input',go)});fm.onclick=function(){N+=20;go(true)};$('#ff').addEventListener('submit',function(e){e.preventDefault();go();q.blur();try{history.replaceState(null,'',q.value?'?q='+encodeURIComponent(q.value):location.pathname)}catch(x){}fc.scrollIntoView({behavior:'smooth',block:'start'})});
       $$('[data-f]').forEach(function(b){b.setAttribute('aria-pressed',false);b.onclick=function(){F[b.dataset.f]=!F[b.dataset.f];b.setAttribute('aria-pressed',F[b.dataset.f]);go()}});go();
     }).catch(function(){fc.textContent='読み込めませんでした。ページを開き直してください。'});
   }
