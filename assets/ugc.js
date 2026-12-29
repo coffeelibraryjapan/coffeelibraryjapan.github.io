@@ -2,7 +2,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js';
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
-import { getFirestore, collection, addDoc, getDocs, getDoc, setDoc, doc as fdoc, documentId, query, where, orderBy, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import { getFirestore, collection, addDoc, getDocs, getDoc, setDoc, doc as fdoc, documentId, query, where, orderBy, limit, serverTimestamp, getCountFromServer } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 const cfg = (window.FB || {});
 if (!cfg.projectId) throw new Error('Firebaseの設定がありません');
@@ -489,12 +489,12 @@ async function decorateCards(root) {
   const cards = [...(root || document).querySelectorAll('a.card[href*="beans/"]')].filter(a => !a.querySelector('.th'));
   if (!cards.length) return;
   await loadCovers(cards.map(slugOf).filter(Boolean));
-  cards.forEach(a => { const t = COVERS[slugOf(a)]; if (t && !a.querySelector('.th')) { const im = el('img', 'th'); im.src = t; im.alt = a.querySelector('strong') ? a.querySelector('strong').textContent + 'のパッケージ写真' : ''; im.loading = 'lazy'; a.prepend(im); } });
+  cards.forEach(a => { const t = COVERS[slugOf(a)]; if (t && !a.querySelector('.th')) { const im = el('img', 'th'); im.src = t; im.alt = a.querySelector('strong') ? a.querySelector('strong').textContent + 'のパッケージ写真' : ''; im.loading = 'lazy'; const bg = a.querySelector('.bag'); if (bg) bg.replaceWith(im); else a.prepend(im); } });
 }
 decorateCards();
 const frBox = $('#fr'); if (frBox) new MutationObserver(() => decorateCards(frBox)).observe(frBox, { childList: true });
 const art = $('article.bean');
-if (art) { const m = location.pathname.match(/beans\/([a-z]+-\d{3})\.html/); if (m) getDoc(fdoc(db, 'covers', m[1])).then(d => { const t = d.exists() && d.data().thumb; if (okPhoto(t)) { const f = el('figure', 'cover'); const im = el('img'); im.src = t; im.alt = (($('h1', art) || {}).textContent || '') + 'のパッケージ写真'; f.append(im, el('figcaption', null, 'みんなが撮ったパッケージ写真')); $('h1', art).after(f); } }).catch(() => {}); }
+if (art) { const m = location.pathname.match(/beans\/([a-z]+-\d{3})\.html/); if (m) getDoc(fdoc(db, 'covers', m[1])).then(d => { const t = d.exists() && d.data().thumb; if (okPhoto(t)) { const f = el('figure', 'cover'); const im = el('img'); im.src = t; im.alt = (($('h1', art) || {}).textContent || '') + 'のパッケージ写真'; f.append(im, el('figcaption', null, 'みんなが撮ったパッケージ写真')); $('.bhead', art).after(f); } }).catch(() => {}); }
 
 /* ---- AIに相談して探す ---- */
 async function aiJSON(prompt, step) {
@@ -676,4 +676,33 @@ if (cb) {
     } catch (e) { m.textContent = '送信できませんでした。時間をおいてもう一度お試しください。（' + (e.code || e.message || e) + '）'; }
     b.disabled = false;
   });
+})();
+
+
+/* ---- トップ：数字・口コミ募集中・いまの動き ---- */
+(async () => {
+  const nRv = $('#nRv'), nBn = $('#nBn');
+  const show = (b, n) => { if (n >= 10) b.textContent = n.toLocaleString(); else { b.textContent = '募集中'; b.classList.add('small'); b.nextElementSibling.textContent += '・一番乗りのチャンス'; } };
+  if (nRv) { try { const c = await getCountFromServer(collection(db, 'reviews')); show(nRv, c.data().count); } catch (e) { show(nRv, 0); } }
+  if (nBn) { try { const c = await getCountFromServer(collection(db, 'beans')); show(nBn, c.data().count); } catch (e) { show(nBn, 0); } }
+  const B = [...document.querySelectorAll('.bcard[data-slug]')];
+  if (B.length) {
+    try {
+      const s = await getDocs(query(collection(db, 'reviews'), where('bean', 'in', B.map(b => b.dataset.slug))));
+      const N = {}; s.docs.forEach(d => { const b = d.data().bean; N[b] = (N[b] || 0) + 1; });
+      B.forEach(b => { const n = N[b.dataset.slug]; if (n) { const t = $('.bst', b); t.textContent = `💬 口コミ${n}件・あなたの感想も`; t.classList.add('has'); } });
+    } catch (e) {}
+  }
+  const feed = $('#feed');
+  if (feed) {
+    try {
+      const s = await getDocs(query(collection(db, 'acts'), orderBy('at', 'desc'), limit(6)));
+      const L = s.docs.map(d => d.data()).filter(a => UIDOK(a.uid));
+      if (L.length) {
+        const ul = $('ul', feed);
+        L.forEach(a => { const li = el('li'); const w = when(a.at); li.append(el('strong', null, (a.name || '名無し') + 'さん'), el('span', null, a.kind === 'review' ? 'が口コミを書きました' : 'が豆を登録しました'), rankChip(PTS.get(a.uid) || a.pt), el('span', 'dt', [w, '+' + a.pt + 'pt'].filter(Boolean).join('・'))); ul.append(li); });
+        feed.hidden = false; ptsFor(L.map(a => a.uid)).then(() => { ul.querySelectorAll('li').forEach((li, i) => { const c = $('.rk', li); if (c) c.replaceWith(rankChip(PTS.get(L[i].uid) || L[i].pt)); }); });
+      }
+    } catch (e) {}
+  }
 })();
