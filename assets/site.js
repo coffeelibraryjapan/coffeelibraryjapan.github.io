@@ -210,7 +210,16 @@
 
   /* ホーム画面に追加 */
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(function(){});
-  var ip=null;addEventListener('beforeinstallprompt',function(e){e.preventDefault();ip=e;var f=$('.foot .wrap');if(!f||$('.inst'))return;var b=document.createElement('button');b.type='button';b.className='btn inst';b.textContent='アプリとしてホーム画面に追加';b.onclick=function(){ip.prompt();b.remove();ev('install_prompt')};f.prepend(b)});
+  var isApp=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,ua=navigator.userAgent,ip=null,ap=$('#appbox');
+  if(isApp)document.documentElement.classList.add('isapp');
+  var appDraw=function(st){if(!ap)return;$$('[data-st]',ap).forEach(function(x){x.hidden=x.dataset.st!==st})};
+  if(ap){appDraw(isApp?'done':/iPhone|iPad/.test(ua)?'ios':/Android/.test(ua)?(/Chrome\//.test(ua)&&!/MiuiBrowser|SamsungBrowser|YaBrowser|OPR\/|EdgA|; wv\)|Line\//.test(ua)?'chrome':'other'):'pc')}
+  addEventListener('beforeinstallprompt',function(e){e.preventDefault();ip=e;appDraw('ready')});
+  addEventListener('appinstalled',function(){ip=null;appDraw('done');ev('app_installed')});
+  $$('[data-install]').forEach(function(b){b.onclick=function(){if(ip){ip.prompt();ev('install_prompt')}}});
+  /* アプリに戻ってきたとき、新しい写真や口コミを読み直す（入力中はしない） */
+  var gone=0,busy=function(){var a=document.activeElement;return ($('#so')&&!$('#so').hidden)||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))||$$('main textarea,main input[type=text],main input:not([type])').some(function(x){return x.value&&x.value!==x.defaultValue})||$$('input[type=file]').some(function(x){return x.files&&x.files.length})};
+  document.addEventListener('visibilitychange',function(){if(document.hidden){gone=Date.now();return}if(gone&&Date.now()-gone>60000&&!busy()&&navigator.onLine)location.reload()});
 })();
 /* 首都圏のお店さがし */
 (function(){var ul=document.getElementById('al');if(!ul)return;var L=[].slice.call(ul.children),q=document.getElementById('aq');try{q.value=new URLSearchParams(location.search).get('q')||''}catch(e){}var c=document.getElementById('ac'),m=document.getElementById('am'),p='',f={ar:0,ah:0},lim=40,here=null;
