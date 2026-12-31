@@ -178,7 +178,7 @@ let RANK_OFF = false;
 
 /* 点数 */
 function calcPt(o) {
-  const L = [[o.kind === 'review' ? '口コミ' : '豆の登録', o.kind === 'review' ? 2 : 3]];
+  const L = [o.star ? ['星の評価', 1] : [o.kind === 'review' ? '口コミ' : '豆の登録', o.kind === 'review' ? 2 : 3]];
   if (o.photo) L.push(['写真つき', 1]);
   if (o.pioneer) L.push(['パイオニア（最初の口コミ）', 3]);
   if (o.cover) L.push(['図鑑のサムネイルに採用', 2]);
@@ -421,6 +421,48 @@ function shopPicker(form) {
 }
 
 /* ---- 豆のページ ---- */
+/* ---- 星の評価 ---- */
+const STAR = '（星だけの評価です）';
+const hasText = r => r.text !== STAR;
+const Rate = {
+  key: 'czRate1',
+  async load(fresh) {
+    if (!fresh) try { const o = JSON.parse(sessionStorage.getItem(this.key)); if (o && Date.now() - o.t < 300000) return window.czRate = o.r; } catch (e) {}
+    const h = {}; if (appCheck) try { h['X-Firebase-AppCheck'] = (await timeout(getToken(appCheck), 8000, '確認')).token; } catch (e) {}
+    const q = { structuredQuery: { from: [{ collectionId: 'reviews' }], select: { fields: [{ fieldPath: 'bean' }, { fieldPath: 'stars' }] }, orderBy: [{ field: { fieldPath: 'at' }, direction: 'DESCENDING' }], limit: 2000 } };
+    const res = await fetch(`https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents:runQuery?key=${encodeURIComponent(cfg.apiKey || '')}`, { method: 'POST', headers: h, body: JSON.stringify(q) });
+    if (!res.ok) throw new Error('rate ' + res.status);
+    const r = {};
+    (await res.json()).forEach(x => { const f = x.document && x.document.fields; if (!f || !f.bean || !f.stars) return; const n = +f.stars.integerValue; if (!(n >= 1 && n <= 5)) return; const o = r[f.bean.stringValue] || (r[f.bean.stringValue] = { n: 0, s: 0 }); o.n++; o.s += n; });
+    for (const k in r) r[k].w = (r[k].s + 3 * 3.5) / (r[k].n + 3);   /* 件数が少ない豆が上に来すぎないようにならす */
+    try { sessionStorage.setItem(this.key, JSON.stringify({ t: Date.now(), r })); } catch (e) {}
+    return window.czRate = r;
+  }
+};
+const avg = o => (o.s / o.n).toFixed(1);
+const paintRates = () => { const Z = window.czRate; if (!Z) return; document.querySelectorAll('.card[href*="beans/"]:not([data-rt])').forEach(a => { a.dataset.rt = 1; const m = /([a-z]+-\d{3})\.html/.exec(a.getAttribute('href')), o = m && Z[m[1]]; if (!o) return; const sp = el('span', 'crt'); sp.append(el('b', null, `★${avg(o)}`), el('span', null, `（${o.n}件）`)); const cb = $('.cb', a) || a, t = $('strong', cb); t ? t.after(sp) : cb.prepend(sp); }); };
+(async () => {
+  try { await Rate.load(); } catch (e) { return; }
+  const Z = window.czRate, K = Object.keys(Z); if (!K.length) return;
+  const fo = $('#fo'); if (fo && !$('option[value=r]', fo)) { const o = el('option', null, '評価が高い順'); o.value = 'r'; fo.append(o); }
+  const top = $('[data-top]'), best = K.filter(k => Z[k].s / Z[k].n >= 4).sort((a, b) => Z[b].w - Z[a].w).slice(0, 8);
+  if (top && best.length >= 2) {
+    const L = await catalog(), g = $('.grid', top);
+    best.forEach(k => { const c = L.find(x => x.s === k); if (!c) return; const a = el('a', 'card'); a.href = ROOT + 'beans/' + c.s + '.html'; const im = el('img', 'pic'); im.src = ROOT + 'assets/pic/' + c.v + '.webp'; im.width = im.height = 560; im.alt = ''; im.loading = 'lazy'; const cb = el('span', 'cb'); cb.append(el('strong', null, c.n), el('span', 'sh', c.b), el('span', 'mt', GW[c.w] || '')); a.append(im, cb); g.append(a); });
+    top.hidden = !g.children.length;
+  }
+  paintRates(); let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; paintRates(); }); }).observe(document.body, { childList: true, subtree: true });
+})();
+const vd = $('.vd[data-rate]');
+const myStars = () => { try { return JSON.parse(localStorage.getItem('czStar') || '{}') || {}; } catch (e) { return {}; } };
+const setMyStar = (b, n) => { const o = myStars(); o[b] = n; try { localStorage.setItem('czStar', JSON.stringify(o)); } catch (e) {} };
+const drawVerdict = R => {
+  if (!vd) return; const p = $('.vds', vd), b = vd.dataset.rate;
+  if (!R) p.textContent = '評価を読み込めませんでした。';
+  else if (!R.length) p.replaceChildren(el('b', 'non', '評価はまだありません'));
+  else { const a = R.reduce((s, r) => s + r.stars, 0) / R.length; p.replaceChildren(el('b', null, a.toFixed(1)), el('span', 'vst', stars(Math.max(1, Math.floor(a + 0.4)))), el('span', null, `${R.length}人が評価`)); if (R.length >= 3 && a >= 4) p.append(el('em', null, '飲んだ人のおすすめ')); }
+  const mine = myStars()[b]; if (mine) { $('.vdq', vd).textContent = 'あなたの評価'; vd.querySelectorAll('.vdb button').forEach(x => { x.disabled = true; x.classList.toggle('on', +x.dataset.n <= mine); }); $('.vdgo', vd).hidden = true; $('.vdm', vd).textContent = ['', '好みではなかった', 'いまひとつ', 'ふつう', 'おいしい', 'とてもおいしい'][mine]; }
+};
 const box = $('#reviews');
 if (box) {
   const bean = box.dataset.bean, beanName = box.dataset.name;
@@ -447,10 +489,26 @@ if (box) {
     try {
       const snap = await getDocs(query(collection(db, 'reviews'), where('bean', '==', bean), limit(100)));
       const R = snap.docs.map(d => d.data()).filter(r => r.at).sort((a, b) => b.at.seconds - a.at.seconds);
-      list.replaceChildren(...(R.length ? R.map(r => reviewItem(r)) : [el('li', 'note', 'まだ口コミはありません。最初の口コミを書いてみませんか？')]));
-      noRv = !R.length; pio.hidden = !noRv || RANK_OFF; prev(); fillChips(list);
-      if (R.length) { const av = R.reduce((s, r) => s + r.stars, 0) / R.length; sum.textContent = `★${av.toFixed(1)}（${R.length}件の口コミ）`; } else sum.textContent = '';
-    } catch (e) { list.replaceChildren(el('li', 'note', '口コミを読み込めませんでした。')); }
+      drawVerdict(R); const T = R.filter(hasText);
+      list.replaceChildren(...(T.length ? T.map(r => reviewItem(r)) : [el('li', 'note', 'まだ口コミはありません。最初の口コミを書いてみませんか？')]));
+      noRv = !T.length; pio.hidden = !noRv || RANK_OFF; prev(); fillChips(list);
+      if (R.length) { const av = R.reduce((s, r) => s + r.stars, 0) / R.length; sum.textContent = `★${av.toFixed(1)}（評価${R.length}件・口コミ${T.length}件）`; } else sum.textContent = '';
+    } catch (e) { drawVerdict(null); list.replaceChildren(el('li', 'note', '口コミを読み込めませんでした。')); }
+  }
+  if (vd) {
+    let n = 0; const go = $('.vdgo', vd), vm = $('.vdm', vd), W = ['', '好みではなかった', 'いまひとつ', 'ふつう', 'おいしい', 'とてもおいしい'];
+    vd.querySelectorAll('.vdb button').forEach(b => b.onclick = () => { n = +b.dataset.n; vd.querySelectorAll('.vdb button').forEach(x => { x.classList.toggle('on', +x.dataset.n <= n); x.setAttribute('aria-pressed', +x.dataset.n === n); }); vm.textContent = W[n]; go.hidden = false; });
+    go.onclick = async () => {
+      if (!n) return; if (wait()) return vm.textContent = '続けての投稿は30秒ほど待ってからお願いします。';
+      go.disabled = true; vm.textContent = '送信中…';
+      try {
+        const ref = await postDoc('reviews', { bean, beanName, name: myName() || '名無しさん', stars: n, text: STAR, at: serverTimestamp() }); mark(); setMyStar(bean, n); go.hidden = true;
+        await load(); Rate.load(true).catch(() => {});
+        let shop = ''; try { const h = (await catalog()).find(c => c.s === bean); if (h) shop = h.b; } catch (e) {}
+        award(ref, { kind: 'review', star: true, name: myName() || '名無しさん', shop, bean });
+      } catch (e) { vm.textContent = errMsg(e); }
+      go.disabled = false;
+    };
   }
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
@@ -464,7 +522,7 @@ if (box) {
     const p = ph.get(); if (p.length) doc.photos = p;
     if (name) store.set('czName', name);
     const btn = $('button[type=submit]', form); btn.disabled = true; msg.textContent = '送信中…';
-    try { const ref = await postDoc('reviews', doc); mark(); const wasNew = noRv;
+    try { const ref = await postDoc('reviews', doc); mark(); setMyStar(bean, st); Rate.load(true).catch(() => {}); const wasNew = noRv;
       let shop = ''; try { const L = await catalog(); const h = L.find(c => c.s === bean); if (h) shop = h.b; } catch (e) {}
       form.reset(); ph.reset(); if (myName()) form.nm.value = myName(); msg.textContent = '投稿しました。ありがとうございます！'; load();
       award(ref, { kind: 'review', name: doc.name, shop, bean, photo: !!p.length, pioneer: wasNew }); }
@@ -477,8 +535,8 @@ if (box) {
 /* ---- トップ：新着の口コミ ---- */
 const latest = $('#latest');
 if (latest) {
-  getDocs(query(collection(db, 'reviews'), orderBy('at', 'desc'), limit(6))).then(snap => {
-    const R = snap.docs.map(d => d.data());
+  getDocs(query(collection(db, 'reviews'), orderBy('at', 'desc'), limit(20))).then(snap => {
+    const R = snap.docs.map(d => d.data()).filter(hasText).slice(0, 6);
     latest.replaceChildren(...(R.length ? R.map(r => reviewItem(r, true)) : [el('li', 'note', 'まだ口コミはありません。気になる豆のページから、最初の口コミを書いてみてください。')]));
     fillChips(latest);
   }).catch(() => latest.replaceChildren(el('li', 'note', '口コミを読み込めませんでした。')));
@@ -767,7 +825,7 @@ if (cb) {
   if (B.length) {
     try {
       const s = await getDocs(query(collection(db, 'reviews'), where('bean', 'in', B.map(b => b.dataset.slug))));
-      const N = {}; s.docs.forEach(d => { const b = d.data().bean; N[b] = (N[b] || 0) + 1; });
+      const N = {}; s.docs.forEach(d => { if (!hasText(d.data())) return; const b = d.data().bean; N[b] = (N[b] || 0) + 1; });
       B.forEach(b => { const n = N[b.dataset.slug]; if (n) { const t = $('.bst', b); t.textContent = `💬 口コミ${n}件・あなたの感想も`; t.classList.add('has'); } });
     } catch (e) {}
   }
@@ -778,7 +836,7 @@ if (cb) {
       const L = s.docs.map(d => d.data()).filter(a => UIDOK(a.uid));
       if (L.length) {
         const ul = $('ul', feed);
-        L.forEach(a => { const li = el('li'); const w = when(a.at); li.append(el('strong', null, (a.name || '名無し') + 'さん'), el('span', null, a.kind === 'review' ? 'が口コミを書きました' : 'が豆を登録しました'), rankChip(PTS.get(a.uid) || a.pt), el('span', 'dt', [w, '+' + a.pt + 'pt'].filter(Boolean).join('・'))); ul.append(li); });
+        L.forEach(a => { const li = el('li'); const w = when(a.at); li.append(el('strong', null, (a.name || '名無し') + 'さん'), el('span', null, a.kind === 'review' ? (a.pt === 1 ? 'が豆を評価しました' : 'が口コミを書きました') : 'が豆を登録しました'), rankChip(PTS.get(a.uid) || a.pt), el('span', 'dt', [w, '+' + a.pt + 'pt'].filter(Boolean).join('・'))); ul.append(li); });
         feed.hidden = false; ptsFor(L.map(a => a.uid)).then(() => { ul.querySelectorAll('li').forEach((li, i) => { const c = $('.rk', li); if (c) c.replaceWith(rankChip(PTS.get(L[i].uid) || L[i].pt)); }); });
       }
     } catch (e) {}

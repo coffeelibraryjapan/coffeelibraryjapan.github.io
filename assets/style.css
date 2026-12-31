@@ -669,3 +669,13 @@ a.shopc{display:block;border:0;padding:0;text-align:center}.shopc::after,.shopc:
 @media(max-width:820px){.isapp .tabs{display:grid!important}.isapp .foot{padding-bottom:92px!important}}
 
 .pvr,.ugcf .pvr,.phform button.pvr{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;min-height:44px;margin:4px 0 0;padding:0 8px;border:1px solid #1d1b19;border-radius:0;background:#fff;color:#1d1b19;font:inherit;font-size:14px;font-weight:600;cursor:pointer}.pvr:disabled{opacity:.5}.phform button.pvr{max-width:320px}.pvi{min-width:96px;align-self:flex-start}
+
+/* この豆の評価 */
+.vd{margin:26px 0;padding:24px 20px;background:var(--soft)}.vd h2{margin:0 0 14px;text-align:center}
+.vdr{text-align:center}.vds{margin:0 0 14px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:4px 10px;font-size:14px}.vds b{font-size:40px;font-weight:500;line-height:1}.vds b.non{font-size:17px;line-height:1.5}.vst{color:#b9781f;font-size:20px;letter-spacing:1px}.vds em{width:100%;font-style:normal;font-weight:600;color:var(--acc);font-size:15px}
+.vdq{margin:0;font-size:14px}.vdb{display:flex;justify-content:center;gap:2px}.vdb button{width:52px;height:52px;border:0;background:none;padding:0;font-size:36px;line-height:1;color:#bdb9b2;cursor:pointer}.vdb button.on{color:#b9781f}.vdb button:disabled{cursor:default}.vdb button:focus-visible{outline:2px solid var(--acc)}
+.vdm{min-height:1.7em;margin:2px 0 8px;font-size:14px}.vdgo{border-radius:0;border:0;cursor:pointer;font-family:inherit}.vdgo[hidden]{display:none}
+.vdu{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);background:#fff}.vdu li{margin:0;padding:12px 2px;text-align:center;display:grid;gap:4px;border-left:1px solid var(--line)}.vdu li:first-child{border-left:0}.vdu span{font-size:12px;white-space:nowrap}.vdu b{font-size:24px;font-weight:500;line-height:1.1}
+.vdf{margin:14px 0 0}.vdf div{display:grid;grid-template-columns:7em 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.vdf dt{font-size:13.5px;color:var(--mute)}.vdf dd{margin:0;font-size:15px}.vd .note{margin:12px 0 0}
+.card .fit{font-size:13.5px;color:var(--acc);font-weight:500}.card .crt{font-size:13px}.card .crt b{color:#96600f;font-weight:600;font-size:15px}
+[data-top][hidden]{display:none}

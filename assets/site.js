@@ -39,7 +39,7 @@
   var cls=function(c){return 'r'+c.g+' t'+(c.d?'d':c.A>=4?'f':c.B>=4?'b':'m')};
   var bag=function(c){return '<img class="bag" src="'+ROOT+'assets/pic/'+c.v+'.webp" width="560" height="560" alt="" loading="lazy">'};
   var pad=function(n){return ('00'+n).slice(-3)};
-  var card=function(c,why){return '<a class="card" href="'+ROOT+'beans/'+esc(c.s)+'.html"><img class="pic" src="'+ROOT+'assets/pic/'+c.v+'.webp" width="560" height="560" alt="" loading="lazy"><span class="cb"><strong>'+esc(c.n)+'</strong><span class="sh">'+esc(c.b)+'</span><span class="mt">'+[GW[c.w],c.d?'デカフェ':'',esc(c.l)].filter(Boolean).join('・')+'</span>'+(why?'<span class="why">'+esc(why)+'</span>':'')+'<span class="mt">'+esc(c.y)+'</span></span></a>'};
+  var card=function(c,why){return '<a class="card" href="'+ROOT+'beans/'+esc(c.s)+'.html"><img class="pic" src="'+ROOT+'assets/pic/'+c.v+'.webp" width="560" height="560" alt="" loading="lazy"><span class="cb"><strong>'+esc(c.n)+'</strong><span class="sh">'+esc(c.b)+'</span><span class="mt">'+[GW[c.w],c.d?'デカフェ':'',esc(c.l)].filter(Boolean).join('・')+'</span>'+(!why&&c.m?'<span class="fit">'+esc(c.m)+'</span>':'')+(why?'<span class="why">'+esc(why)+'</span>':'')+'<span class="mt">'+esc(c.y)+'</span></span></a>'};
   var ev=function(n,d){try{window.gtag&&gtag('event',n,d||{})}catch(e){}};
   var share=function(t,u){return 'https://twitter.com/intent/tweet?text='+encodeURIComponent(t+' #コーヒー豆図鑑')+'&url='+encodeURIComponent('https://coffeelibraryjapan.github.io/'+u)};
 
@@ -143,7 +143,7 @@
     beans().then(function(L){var fx=document.createElement('div');fc.before(fx);sugBox(q,$('#ff'),function(){go()});
       var go=function(keep){if(keep!==true)N=20;var s=q.value.trim(),X=s?find(L,s):{R:L.slice(),fix:'',sh:[]},gs=[1,2,3,4,5].filter(function(g){return F['g'+g]});fx.innerHTML=(X.fix?'<p class="fix">「'+esc(X.fix)+'」でさがした結果です</p>':'')+shopRow(X.sh)+(s&&!X.R.length?areaRow(s):'');
         var R=X.R.filter(function(c){return (!gs.length||gs.indexOf(c.w)>=0)&&(!F.d||c.d)&&(!fs.value||c.b===fs.value)}),o=fo.value;
-        if(o!=='n')R.sort(o==='p'?function(a,b){return (a.q||1e9)-(b.q||1e9)}:function(a,b){return b[o]-a[o]||a.i-b.i});
+        if(o==='r'){var Z=window.czRate||{};R.sort(function(a,b){return ((Z[b.s]||{}).w||0)-((Z[a.s]||{}).w||0)||a.i-b.i})}else if(o!=='n')R.sort(o==='p'?function(a,b){return (a.q||1e9)-(b.q||1e9)}:function(a,b){return b[o]-a[o]||a.i-b.i});
         fc.textContent=R.length+'種類';fr.innerHTML=R.slice(0,N).map(function(c){return card(c)}).join('')||'<p class="empty">見つかりませんでした。言葉を短くするか、しぼり込みを外してみてください。</p>';fm.hidden=R.length<=N};
       [q,fs,fo].forEach(function(x){x.addEventListener('input',go)});fm.onclick=function(){N+=20;go(true)};$('#ff').addEventListener('submit',function(e){e.preventDefault();go();q.blur();var sb=$('#ff').nextElementSibling;if(sb&&sb.className==='sug')sb.hidden=true;try{history.replaceState(null,'',q.value?'?q='+encodeURIComponent(q.value):location.pathname)}catch(x){}fc.scrollIntoView({behavior:'smooth',block:'start'})});
       $$('[data-f]').forEach(function(b){b.setAttribute('aria-pressed',false);b.onclick=function(){F[b.dataset.f]=!F[b.dataset.f];b.setAttribute('aria-pressed',F[b.dataset.f]);go()}});go();
