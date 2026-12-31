@@ -667,3 +667,5 @@ a.shopc{display:block;border:0;padding:0;text-align:center}.shopc::after,.shopc:
 .appp{text-align:center;margin-top:26px}.appp img{border-radius:22px}.appp ol{display:inline-block;text-align:left;margin:22px auto;padding:20px 24px 20px 44px;background:var(--soft);line-height:2}.appp .btn{margin-top:20px;min-width:240px}.appl{max-width:36em;margin:0 auto 18px;line-height:1.9}#appbox [hidden]{display:none}
 .isapp .appb{display:none}
 @media(max-width:820px){.isapp .tabs{display:grid!important}.isapp .foot{padding-bottom:92px!important}}
+
+.pvr,.ugcf .pvr,.phform button.pvr{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;min-height:44px;margin:4px 0 0;padding:0 8px;border:1px solid #1d1b19;border-radius:0;background:#fff;color:#1d1b19;font:inherit;font-size:14px;font-weight:600;cursor:pointer}.pvr:disabled{opacity:.5}.phform button.pvr{max-width:320px}.pvi{min-width:96px;align-self:flex-start}

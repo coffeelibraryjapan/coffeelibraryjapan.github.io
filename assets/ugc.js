@@ -18,7 +18,7 @@ const PROMPT = `これらの写真は、同じ1つのコーヒー豆の袋の表
 {"coffee": コーヒー豆の写真なら true、違えば false,
  "shop": お店・メーカー・ブランド名（文字列、わからなければ ""）,
  "name": 商品名・豆の名前（文字列）,
- "roast": 焙煎度 1=浅煎り 2=中煎り 3=深煎り（整数。袋に書いてなければ 0）,
+ "roast": 焙煎度 1=浅煎り(Light) 2=中煎り(Medium・ハイ) 3=中深煎り(Medium Dark・シティ) 4=深煎り(Dark・フルシティ) 5=極深煎り(French・Italian)（整数。袋に書いてなければ 0）,
  "origin": 産地（例 "ブラジル・コロンビア"、わからなければ ""）,
  "flavor": 味や香りの説明を40文字以内で（袋の説明をもとに自分の言葉で要約）,
  "price": 値段と容量（例 "200g 890円"、写っていなければ ""）,
@@ -51,7 +51,12 @@ async function readBag(urls, step, extra) {
 }
 
 const NG = ['死ね', '殺す', 'しね', 'ころす', 'セックス', 'エロ', '出会い', '副業で月', '稼げる', 'LINE追加', 'ライン追加'];
-const GW = { 1: '浅煎り', 2: '中煎り', 3: '深煎り' };
+const GW = { 1: '浅煎り', 2: '中煎り', 3: '中深煎り', 4: '深煎り', 5: '極深煎り' };
+/* 保存先の焙煎度は1〜3の3段階。中深煎りと極深煎りは3で保存し、味の説明の先頭に【中深煎り】のように書いて見分ける */
+const RT = /^【(中深煎り|極深煎り)】/;
+const packRoast = (n, fl) => n === 3 || n === 5 ? [3, `【${GW[n]}】` + fl] : [n === 4 ? 3 : n, fl.replace(RT, '')];
+const roastOf = c => { const m = RT.exec(c.flavor || ''); return m ? m[1] : ({ 1: GW[1], 2: GW[2], 3: GW[4] })[c.roast] || ''; };
+const flavorOf = c => (c.flavor || '').replace(RT, '');
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
 const stars = n => '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
@@ -76,10 +81,22 @@ async function shrink(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+/* 写真を右に90度まわす */
+async function rotate(d) {
+  const img = await new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ng; i.src = d; });
+  const c = document.createElement('canvas'), w = c.width = img.naturalHeight, h = c.height = img.naturalWidth, x = c.getContext('2d');
+  x.translate(w, 0); x.rotate(Math.PI / 2); x.drawImage(img, 0, 0);
+  for (const q of [0.82, 0.72, 0.58, 0.45, 0.32]) { const o = c.toDataURL('image/jpeg', q); if (o.length < 150000) return o; }
+  return d;
+}
+const TURN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.2-5.1L20 10M20 4v6h-6"/></svg>回転';
+/* 何度まわしても画質が落ちないよう、選んだときの写真からまわし直す */
+const turner = src => { let n = 0; return async () => { n = (n + 1) % 4; let d = src; for (let i = 0; i < n; i++) d = await rotate(d); return d; }; };
+const turnBtn = (label, fn) => { const b = el('button', 'pvr'); b.type = 'button'; b.innerHTML = TURN; b.setAttribute('aria-label', label); b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) {} b.disabled = false; }; return b; };
 function photoField(form, onReady) {
   const inp = $('input[type=file]', form), pv = $('.pv', form);
   const key = 'ugcPhotos:' + location.pathname + ':' + (form.closest('[id]') || form).id;
-  let list = [];
+  let list = []; const turns = new Map();
   const save = () => { try { list.length ? sessionStorage.setItem(key, JSON.stringify(list)) : sessionStorage.removeItem(key); } catch (e) {} };
   try { const old = JSON.parse(sessionStorage.getItem(key) || '[]'); if (Array.isArray(old)) list = old.filter(okPhoto).slice(0, 5); } catch (e) {}
   const draw = note => {
@@ -88,7 +105,11 @@ function photoField(form, onReady) {
       const w = el('div', 'pvi'); const im = el('img'); im.src = d; im.alt = `投稿する写真${i + 1}`;
       const x = el('button', 'pvx', '×'); x.type = 'button'; x.setAttribute('aria-label', `写真${i + 1}を外す`);
       x.onclick = () => { list.splice(i, 1); save(); draw(); };
-      w.append(im, x); pv.append(w);
+      const r = turnBtn(`写真${i + 1}を右に回転`, async () => {
+        const cur = list[i], t = turns.get(cur) || turner(cur), next = await t(), at = list.indexOf(cur);
+        if (at < 0) return; list[at] = next; turns.set(next, t); im.src = next; save();
+      });
+      w.append(im, x, r); pv.append(w);
     });
     if (list.length && list.length < 5) pv.append(el('p', 'note', `${list.length}/5枚。もう一度「ファイル選択」を押すと写真を追加できます。`));
     if (note) pv.append(el('p', 'note', note));
@@ -418,8 +439,8 @@ if (box) {
     if (!n) return;
     mp.append(el('h3', null, `みんなが撮った写真（${n}枚）`));
     P.forEach(c => mp.append(gallery(c, beanName)));
-    const info = P.filter(c => c.flavor).slice(0, 3);
-    if (info.length) { const ul = el('ul', 'minfo'); info.forEach(c => ul.append(el('li', null, `${c.by || '名無し'}さん：${c.flavor}`))); mp.append(ul); }
+    const info = P.filter(flavorOf).slice(0, 3);
+    if (info.length) { const ul = el('ul', 'minfo'); info.forEach(c => ul.append(el('li', null, `${c.by || '名無し'}さん：${flavorOf(c)}`))); mp.append(ul); }
   }).catch(() => {});
   async function load() {
     list.replaceChildren(el('li', 'note', '読み込み中…'));
@@ -519,7 +540,7 @@ if (sh) {
   open.onclick = () => { form.hidden = !form.hidden; if (!form.hidden) form.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   inp.onchange = async () => {
     const f = inp.files[0]; pick = null; pv.replaceChildren(); msg.textContent = ''; if (!f) return;
-    try { pick = await fitShot(await shrink(f)); const im = el('img'); im.src = pick; im.alt = '投稿する写真'; pv.append(im); }
+    try { const src = await shrink(f), t = turner(src); pick = await fitShot(src); const im = el('img'); im.src = pick; im.alt = '投稿する写真'; pv.append(im, turnBtn('写真を右に回転', async () => { pick = await fitShot(await t()); im.src = pick; })); }
     catch (e) { msg.textContent = 'この写真は使えませんでした。別の写真を選んでください。'; }
   };
   form.addEventListener('submit', async ev => {
@@ -618,10 +639,10 @@ function beanCard(c) {
   if (photosOf(c).length) a.append(gallery(c, c.name));
   a.append(el('span', 'sh', c.shop), el('strong', null, c.name));
   if (c.match && /^[a-z]+-\d{3}$/.test(c.match)) { const l = el('a', 'mlink', '図鑑のページを見る'); l.href = ROOT + 'beans/' + c.match + '.html'; a.append(l); }
-  const tg = el('span', 'tg'); tg.append(el('span', null, GW[c.roast] || '焙煎度不明')); if (c.origin) tg.append(el('span', null, c.origin)); a.append(tg);
+  const tg = el('span', 'tg'); tg.append(el('span', null, roastOf(c) || '焙煎度不明')); if (c.origin) tg.append(el('span', null, c.origin)); a.append(tg);
   const tv = [['酸味', c.A], ['苦味', c.B], ['コク', c.K]].filter(x => x[1] >= 1 && x[1] <= 5);
   if (tv.length) { const bs = el('div', 'bars'); tv.forEach(x => bs.append(barEl(x[0], x[1]))); a.append(bs); } else a.append(el('span', 'mt', '味の評価：不明'));
-  if (c.flavor) a.append(el('p', 'mt', c.flavor));
+  if (flavorOf(c)) a.append(el('p', 'mt', flavorOf(c)));
   const mt = el('span', 'mt', [c.area && c.area, c.price, when(c.at) && when(c.at) + '登録', c.by && c.by + 'さん'].filter(Boolean).join('・')); mt.append(slot(c.uid)); a.append(mt);
   return a;
 }
@@ -664,7 +685,7 @@ if (cb) {
       if (r.coffee === false) { ai_st.textContent = 'コーヒー豆の袋が見つかりませんでした。文字がはっきり写った写真を選ぶか、手で入力してください。'; return; }
       const put = (k, v, max) => { if (v != null && String(v).trim() && !bad(String(v))) form[k].value = String(v).trim().slice(0, max); };
       if (!preset) { put('shop', r.shop, 40); put('name', r.name, 60); } put('origin', r.origin, 60); put('flavor', r.flavor, 200); put('price', r.price, 30);
-      form.roast.value = [1, 2, 3].includes(+r.roast) ? String(+r.roast) : '0';
+      form.roast.value = GW[+r.roast] ? String(+r.roast) : '0';
       form.A.value = String(lv(r.A)); form.B.value = String(lv(r.B)); form.K.value = String(lv(r.K));
       coverIdx = Number.isInteger(+r.cover) && +r.cover >= 0 && +r.cover < data.length ? +r.cover : -1;
       const hit = L.find(c => c.s === r.match) || preset;
@@ -695,6 +716,7 @@ if (cb) {
     const v = k => form[k].value.trim();
     const d = { shop: v('shop').slice(0, 40), name: v('name').slice(0, 60), origin: v('origin').slice(0, 60), flavor: v('flavor').slice(0, 200), price: v('price').slice(0, 30), by: (v('by') || '名無し').slice(0, 20), at: serverTimestamp() };
     for (const k of ['roast', 'A', 'B', 'K']) { const n = +v(k); if (n) d[k] = n; }
+    if (d.roast) { const [a, b] = packRoast(d.roast, d.flavor.slice(0, 190)); d.roast = a; d.flavor = b; }
     if (matchSlug) d.match = matchSlug;
     if (!d.shop || !d.name) return msg.textContent = 'お店と豆の名前を入れてください。';
     if ([d.shop, d.name, d.origin, d.flavor, d.price, d.by].some(bad)) return msg.textContent = 'URLや一部の言葉は書き込めません。';
