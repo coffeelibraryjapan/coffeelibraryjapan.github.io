@@ -424,6 +424,7 @@ function shopPicker(form) {
 /* ---- 星の評価 ---- */
 const STAR = '（星だけの評価です）';
 const hasText = r => r.text !== STAR;
+const SLUG = /^[a-z]+-\d{3}$/;
 const Rate = {
   key: 'czRate1',
   async load(fresh) {
@@ -445,7 +446,7 @@ const paintRates = () => { const Z = window.czRate; if (!Z) return; document.que
   try { await Rate.load(); } catch (e) { return; }
   const Z = window.czRate, K = Object.keys(Z); if (!K.length) return;
   const fo = $('#fo'); if (fo && !$('option[value=r]', fo)) { const o = el('option', null, '評価が高い順'); o.value = 'r'; fo.append(o); }
-  const top = $('[data-top]'), best = K.filter(k => Z[k].s / Z[k].n >= 4).sort((a, b) => Z[b].w - Z[a].w).slice(0, 8);
+  const top = $('[data-top]'), best = K.filter(k => SLUG.test(k) && Z[k].s / Z[k].n >= 4).sort((a, b) => Z[b].w - Z[a].w).slice(0, 8);
   if (top && best.length >= 2) {
     const L = await catalog(), g = $('.grid', top);
     best.forEach(k => { const c = L.find(x => x.s === k); if (!c) return; const a = el('a', 'card'); a.href = ROOT + 'beans/' + c.s + '.html'; const im = el('img', 'pic'); im.src = ROOT + 'assets/pic/' + c.v + '.webp'; im.width = im.height = 560; im.alt = ''; im.loading = 'lazy'; const cb = el('span', 'cb'); cb.append(el('strong', null, c.n), el('span', 'sh', c.b), el('span', 'mt', GW[c.w] || '')); a.append(im, cb); g.append(a); });
@@ -453,6 +454,23 @@ const paintRates = () => { const Z = window.czRate; if (!Z) return; document.que
   }
   paintRates(); let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; paintRates(); }); }).observe(document.body, { childList: true, subtree: true });
 })();
+/* みんなが登録した豆のカードにつける星 */
+const SW = ['', '好みではなかった', 'いまひとつ', 'ふつう', 'おいしい', 'とてもおいしい'];
+function cardStars(id, name, shop) {
+  const bean = 'u-' + id, w = el('div', 'cst'), sum = el('p', 'csum'), row = el('div', 'crow'), m = el('p', 'cmsg'), go = el('button', 'btn cgo', 'この評価を送る'); let n = 0;
+  m.setAttribute('role', 'status'); go.type = 'button'; go.hidden = true; row.setAttribute('role', 'group'); row.setAttribute('aria-label', `${name}の評価`);
+  const draw = k => row.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.n <= k));
+  const show = () => { const o = (window.czRate || {})[bean], mine = myStars()[bean]; sum.replaceChildren(...(o ? [el('b', null, `★${avg(o)}`), el('span', null, `（${o.n}件）`)] : [el('span', null, mine ? '' : '飲んだ人は星を押してください')])); if (mine) { draw(mine); row.querySelectorAll('button').forEach(b => b.disabled = true); m.textContent = 'あなたの評価：' + SW[mine]; go.hidden = true; } };
+  for (let i = 1; i <= 5; i++) { const b = el('button', null, '★'); b.type = 'button'; b.dataset.n = i; b.setAttribute('aria-label', '星' + i); b.onclick = () => { n = i; draw(i); m.textContent = SW[i]; go.hidden = false; }; row.append(b); }
+  go.onclick = async () => {
+    go.disabled = true; m.textContent = '送信中…';
+    try { const ref = await postDoc('reviews', { bean, beanName: name.slice(0, 80), name: myName() || '名無しさん', stars: n, text: STAR, at: serverTimestamp() }); setMyStar(bean, n); await Rate.load(true).catch(() => {}); show(); award(ref, { kind: 'review', star: true, name: myName() || '名無しさん', shop }); }
+    catch (e) { m.textContent = errMsg(e); }
+    go.disabled = false;
+  };
+  w.append(sum, row, m, go); show(); if (!window.czRate) Rate.load().then(show).catch(() => {});
+  return w;
+}
 const vd = $('.vd[data-rate]');
 const myStars = () => { try { return JSON.parse(localStorage.getItem('czStar') || '{}') || {}; } catch (e) { return {}; } };
 const setMyStar = (b, n) => { const o = myStars(); o[b] = n; try { localStorage.setItem('czStar', JSON.stringify(o)); } catch (e) {} };
@@ -499,7 +517,7 @@ if (box) {
     let n = 0; const go = $('.vdgo', vd), vm = $('.vdm', vd), W = ['', '好みではなかった', 'いまひとつ', 'ふつう', 'おいしい', 'とてもおいしい'];
     vd.querySelectorAll('.vdb button').forEach(b => b.onclick = () => { n = +b.dataset.n; vd.querySelectorAll('.vdb button').forEach(x => { x.classList.toggle('on', +x.dataset.n <= n); x.setAttribute('aria-pressed', +x.dataset.n === n); }); vm.textContent = W[n]; go.hidden = false; });
     go.onclick = async () => {
-      if (!n) return; if (wait()) return vm.textContent = '続けての投稿は30秒ほど待ってからお願いします。';
+      if (!n) return;
       go.disabled = true; vm.textContent = '送信中…';
       try {
         const ref = await postDoc('reviews', { bean, beanName, name: myName() || '名無しさん', stars: n, text: STAR, at: serverTimestamp() }); mark(); setMyStar(bean, n); go.hidden = true;
@@ -701,13 +719,14 @@ function beanCard(c) {
   const tv = [['酸味', c.A], ['苦味', c.B], ['コク', c.K]].filter(x => x[1] >= 1 && x[1] <= 5);
   if (tv.length) { const bs = el('div', 'bars'); tv.forEach(x => bs.append(barEl(x[0], x[1]))); a.append(bs); } else a.append(el('span', 'mt', '味の評価：不明'));
   if (flavorOf(c)) a.append(el('p', 'mt', flavorOf(c)));
+  if (c.id) a.append(cardStars(c.id, c.name, c.shop));
   const mt = el('span', 'mt', [c.area && c.area, c.price, when(c.at) && when(c.at) + '登録', c.by && c.by + 'さん'].filter(Boolean).join('・')); mt.append(slot(c.uid)); a.append(mt);
   return a;
 }
 const lb = $('#latestBeans');
 if (lb) {
   getDocs(query(collection(db, 'beans'), orderBy('at', 'desc'), limit(40))).then(snap => {
-    const L = snap.docs.map(d => d.data()).filter(c => !c.match).slice(0, 6);
+    const L = snap.docs.map(d => ({ ...d.data(), id: d.id })).filter(c => !c.match).slice(0, 6);
     lb.replaceChildren(...(L.length ? L.map(beanCard) : [el('p', 'note', 'まだ登録はありません。最初の1つを登録してみませんか？')]));
     fillChips(lb);
     const cnt = $('#ugcCount'); if (cnt && L.length) cnt.textContent = '';
@@ -764,7 +783,7 @@ if (cb) {
     list.replaceChildren(el('p', 'note', '読み込み中…'));
     try {
       const snap = await getDocs(query(collection(db, 'beans'), orderBy('at', 'desc'), limit(200)));
-      const L = snap.docs.map(d => d.data()).filter(c => !c.match);
+      const L = snap.docs.map(d => ({ ...d.data(), id: d.id })).filter(c => !c.match);
       if (!L.length) return list.replaceChildren(el('p', 'note', 'まだ登録はありません。図鑑にない豆を、最初に登録してみませんか？'));
       list.replaceChildren(...L.map(beanCard)); fillChips(list);
     } catch (e) { list.replaceChildren(el('p', 'note', '読み込めませんでした。')); }
@@ -784,7 +803,9 @@ if (cb) {
     if (v('by')) store.set('czName', v('by').slice(0, 20));
     const btn = $('button[type=submit]', form); btn.disabled = true; msg.textContent = '送信中…';
     const coverSrc = matchSlug && coverIdx >= 0 ? (d.photos || [])[coverIdx] : null, coverFor = matchSlug;
+    const st = +form.st.value || 0;
     try { const ref = await postDoc('beans', d); let gotCover = false;
+      if (st) { const rb = matchSlug || 'u-' + ref.id; try { await postDoc('reviews', { bean: rb, beanName: d.name, name: d.by === '名無し' ? '名無しさん' : d.by, stars: st, text: STAR, at: serverTimestamp() }); setMyStar(rb, st); await Rate.load(true).catch(() => {}); } catch (e) {} }
       if (coverSrc) { try { const t = await thumbOf(coverSrc); await setDoc(fdoc(db, 'covers', coverFor), { thumb: t, at: serverTimestamp() }); gotCover = true; } catch (e) {} }
       award(ref, { kind: 'bean', name: d.by, shop: d.shop, bean: coverFor || '', photo: !!(d.photos && d.photos.length), cover: gotCover });
       mark(); form.reset(); ph.reset(); setMatch(null); coverIdx = -1; preset = null; if (myName()) form.by.value = myName(); if (coverFor) { msg.replaceChildren(el('span', null, '登録しました。ありがとうございます！ '), Object.assign(el('a', null, 'その豆のページで見る'), { href: ROOT + 'beans/' + coverFor + '.html' })); } else msg.textContent = '登録しました。ありがとうございます！'; load(); }
