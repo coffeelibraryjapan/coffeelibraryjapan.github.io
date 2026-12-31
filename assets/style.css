@@ -682,3 +682,5 @@ a.shopc{display:block;border:0;padding:0;text-align:center}.shopc::after,.shopc:
 
 .ugcf .addst{margin:14px 0;flex-wrap:wrap}
 .cst{margin:10px 0 6px}.csum{margin:0;font-size:13px}.csum b{color:#96600f;font-weight:600;font-size:16px}.crow{display:flex;max-width:240px}.crow button{flex:1;min-width:0;height:44px;border:0;background:none;padding:0;font-size:27px;line-height:1;color:#bdb9b2;cursor:pointer}.crow button.on{color:#b9781f}.crow button:disabled{cursor:default}.crow button:focus-visible{outline:2px solid var(--acc)}.cmsg{margin:0;font-size:13px}.cgo{border:0;border-radius:0;cursor:pointer;font-family:inherit;padding:10px 12px;font-size:14px;margin-top:6px}.cgo[hidden]{display:none}
+
+[data-photo][hidden]{display:none}

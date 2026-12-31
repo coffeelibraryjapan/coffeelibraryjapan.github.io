@@ -710,8 +710,28 @@ ${list}
 
 /* ---- 豆カード ---- */
 const barEl = (l, v) => { const d = el('div', 'bar'); const i = el('i'); const b = el('b'); b.style.width = (v * 20) + '%'; i.append(b); d.append(el('span', null, l), i, el('em', null, ['とても控えめ', '控えめ', 'ほどよい', 'しっかり', 'とても強い'][v - 1])); return d; };
+/* ---- 写真のある豆を、おすすめとして上に出す ---- */
+const recentBeans = (() => { let p; return () => p || (p = getDocs(query(collection(db, 'beans'), orderBy('at', 'desc'), limit(40))).then(s => s.docs.map(d => ({ ...d.data(), id: d.id })))); })();
+const pw = $('[data-photo]');
+if (pw) (async () => {
+  const secs = o => (o && o.at && o.at.seconds) || 0, one = p => p.catch(() => null);
+  const [B, V, L] = await Promise.all([one(recentBeans()), one(getDocs(query(collection(db, 'covers'), orderBy('at', 'desc'), limit(24)))), catalog(), one(Rate.load())]);
+  const Z = window.czRate || {}, I = [];
+  ((V && V.docs) || []).forEach(d => { const c = L.find(x => x.s === d.id), t = d.data().thumb; if (c && okPhoto(t)) I.push({ k: c.s, u: 'beans/' + c.s + '.html', img: t, n: c.n, b: c.b, r: GW[c.w] || '', t: secs(d.data()) }); });
+  (B || []).forEach(c => { const f = photosOf(c)[0]; if (f && !c.match && c.name) I.push({ k: 'u-' + c.id, u: 'community.html#b-' + c.id, img: f, n: c.name, b: c.shop, r: roastOf(c), t: secs(c) }); });
+  /* 星の低い豆は出さない。星の高い順、同じなら新しい順 */
+  const G = I.filter(x => !Z[x.k] || Z[x.k].s / Z[x.k].n >= 3).sort((a, b) => ((Z[b.k] || {}).w || 3.5) - ((Z[a.k] || {}).w || 3.5) || b.t - a.t).slice(0, 8);
+  if (!G.length) return;
+  $('.grid', pw).append(...G.map(x => {
+    const a = el('a', 'card'); a.href = ROOT + x.u; a.dataset.rt = 1;
+    const im = el('img', 'th'); im.src = x.img; im.alt = x.n + 'の写真'; const cb = el('span', 'cb'); cb.append(el('strong', null, x.n));
+    const o = Z[x.k]; if (o) { const s = el('span', 'crt'); s.append(el('b', null, `★${avg(o)}`), el('span', null, `（${o.n}件）`)); cb.append(s); }
+    cb.append(el('span', 'sh', x.b)); if (x.r) cb.append(el('span', 'mt', x.r)); a.append(im, cb); return a;
+  }));
+  pw.hidden = false;
+})();
 function beanCard(c) {
-  const a = el('div', 'card');
+  const a = el('div', 'card'); if (c.id) a.id = 'b-' + c.id;
   if (photosOf(c).length) a.append(gallery(c, c.name));
   a.append(el('span', 'sh', c.shop), el('strong', null, c.name));
   if (c.match && /^[a-z]+-\d{3}$/.test(c.match)) { const l = el('a', 'mlink', '図鑑のページを見る'); l.href = ROOT + 'beans/' + c.match + '.html'; a.append(l); }
@@ -725,8 +745,8 @@ function beanCard(c) {
 }
 const lb = $('#latestBeans');
 if (lb) {
-  getDocs(query(collection(db, 'beans'), orderBy('at', 'desc'), limit(40))).then(snap => {
-    const L = snap.docs.map(d => ({ ...d.data(), id: d.id })).filter(c => !c.match).slice(0, 6);
+  recentBeans().then(R0 => {
+    const L = R0.filter(c => !c.match).slice(0, 6);
     lb.replaceChildren(...(L.length ? L.map(beanCard) : [el('p', 'note', 'まだ登録はありません。最初の1つを登録してみませんか？')]));
     fillChips(lb);
     const cnt = $('#ugcCount'); if (cnt && L.length) cnt.textContent = '';
@@ -786,6 +806,7 @@ if (cb) {
       const L = snap.docs.map(d => ({ ...d.data(), id: d.id })).filter(c => !c.match);
       if (!L.length) return list.replaceChildren(el('p', 'note', 'まだ登録はありません。図鑑にない豆を、最初に登録してみませんか？'));
       list.replaceChildren(...L.map(beanCard)); fillChips(list);
+      const h = /^#b-\w+$/.test(location.hash) && document.getElementById(location.hash.slice(1)); if (h) setTimeout(() => h.scrollIntoView({ block: 'center' }), 300);
     } catch (e) { list.replaceChildren(el('p', 'note', '読み込めませんでした。')); }
   }
   form.addEventListener('submit', async ev => {
