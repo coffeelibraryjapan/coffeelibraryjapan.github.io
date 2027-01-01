@@ -716,3 +716,5 @@ main>section.ptop{margin:20px 0 0;padding:0}.pth{display:flex;align-items:baseli
 .quiz .qtag{margin:14px 0}
 
 .taste{margin:30px 0}.taste h2{margin:0 0 6px}.taste .note{margin:0 0 12px;text-align:center}.taste .tref{margin:10px 0 0;font-size:13px}
+
+.card .pic.nop{display:block;background:var(--soft);aspect-ratio:1}@media(max-width:820px){.quiz .card .pic.nop{width:104px;height:104px}}
