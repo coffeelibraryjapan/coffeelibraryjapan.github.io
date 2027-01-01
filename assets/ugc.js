@@ -470,7 +470,7 @@ const paintRates = () => { const Z = window.czRate; if (!Z) return; document.que
   if (top && best.length >= 2) {
     const L = await catalog(), g = $('.grid', top);
     best.forEach(k => { const c = L.find(x => x.s === k); if (!c) return; const a = el('a', 'card'); a.href = ROOT + 'beans/' + c.s + '.html'; const im = el('img', 'pic'); im.src = ROOT + 'assets/pic/' + c.v + '.webp'; im.width = im.height = 560; im.alt = ''; im.loading = 'lazy'; const cb = el('span', 'cb'); cb.append(el('strong', null, c.n), el('span', 'sh', c.b), el('span', 'mt', GW[c.w] || '')); a.append(im, cb); g.append(a); });
-    top.hidden = !g.children.length;
+    top.hidden = !g.children.length; decorateCards(top);
   }
   paintRates(); let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; paintRates(); }); }).observe(document.body, { childList: true, subtree: true });
 })();
@@ -593,13 +593,15 @@ ${L.map(c => c.s + '｜' + c.b + '｜' + c.n).join('\n')}
 
 /* ---- パッケージ写真（サムネイル） ---- */
 const thumbOf = src => new Promise((ok, ng) => { const i = new Image(); i.onload = () => { const r = Math.min(1, 320 / Math.max(i.naturalWidth, i.naturalHeight)); const c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * r); c.height = Math.round(i.naturalHeight * r); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.7)); }; i.onerror = ng; i.src = src; });
-const COVERS = {};
+const COVERS = {}, CVP = {};
 async function loadCovers(slugs) {
   const need = [...new Set(slugs)].filter(s => !(s in COVERS));
   for (let i = 0; i < need.length; i += 30) {
-    const part = need.slice(i, i + 30); part.forEach(s => COVERS[s] = null);
-    try { const snap = await getDocs(query(collection(db, 'covers'), where(documentId(), 'in', part))); snap.forEach(d => { const t = d.data().thumb; if (okPhoto(t)) COVERS[d.id] = t; }); } catch (e) {}
+    const part = need.slice(i, i + 30); let done; const wait1 = new Promise(ok => done = ok); part.forEach(s => { COVERS[s] = null; CVP[s] = wait1; });
+    try { const snap = await getDocs(query(collection(db, 'covers'), where(documentId(), 'in', part))); snap.forEach(d => { const t = d.data().thumb; if (okPhoto(t)) COVERS[d.id] = t; }); } catch (e) { part.forEach(s => delete COVERS[s]); }
+    done();
   }
+  await Promise.all(slugs.map(s => CVP[s]));   /* ほかで読み込み中の分も待つ */
 }
 const slugOf = a => ((a.getAttribute('href') || '').match(/beans\/([a-z]+-\d{3})\.html/) || [])[1];
 async function decorateCards(root) {
@@ -734,6 +736,7 @@ const barEl = (l, v) => { const d = el('div', 'bar'); const i = el('i'); const b
 const recentBeans = (() => { let p; return () => p || (p = getDocs(query(collection(db, 'beans'), orderBy('at', 'desc'), limit(40))).then(s => s.docs.map(d => ({ ...d.data(), id: d.id }))).catch(e => { p = null; throw e; })); })();
 const pw = $('[data-photo]');
 if (pw) (async () => {
+  if (window.czPhotoP && await window.czPhotoP) return;   /* photo.js が出せていれば何もしない */
   /* 前回の結果をすぐ出す → 届いた分から入れかえる → だめなら「もう一度」を出す。通信が遅くても欄ごと消えないようにする */
   const KEY = 'czPhoto1', grid = $('.grid', pw), secs = o => (o && o.at && o.at.seconds) || 0;
   let B = null, V = null, L = [], shown = '';
