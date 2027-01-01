@@ -65,7 +65,7 @@ const okPhoto = p => typeof p === 'string' && p.startsWith('data:image/jpeg;base
 const bad = s => /https?:\/\/|www\./i.test(s) || NG.some(w => s.includes(w));
 const wait = () => { try { const t = +localStorage.getItem('ugcAt') || 0; return Date.now() - t < 30000; } catch (e) { return false; } };
 const mark = () => { try { localStorage.setItem('ugcAt', Date.now()); } catch (e) {} };
-const errMsg = e => (e && e.code === 'permission-denied') ? '送信できませんでした。内容（文字数や写真の大きさ）を確認してください。' : '送信できませんでした。時間をおいてもう一度お試しください。';
+const errMsg = e => (e && e.code === 'name-taken') ? e.message : (e && e.code === 'permission-denied') ? '送信できませんでした。内容（文字数や写真の大きさ）を確認してください。' : '送信できませんでした。時間をおいてもう一度お試しください。';
 
 /* 写真を小さくする（最大800px・約200KB以下のJPEG） */
 async function shrink(file) {
@@ -215,9 +215,29 @@ async function fillChips(root) {
 }
 const slot = uid => { const s = el('span', 'rkslot'); if (UIDOK(uid)) s.dataset.uid = uid; return s; };
 
+/* ニックネームは最初に使った人だけのもの。全角半角・大文字小文字・空白のちがいは同じ名前とみなす */
+const OWNER = 'naqbUhvqT5w5ZGdWeDbp';
+const normName = s => String(s || '').normalize('NFKC').replace(/[\s\u200b-\u200f\ufeff]/g, '').toLowerCase().replace(/さん$/, '');
+const NAMEOK = new Map();
+async function nameFree(name) {
+  const k = normName(name); if (!k || k === '名無し') return true;
+  if (/管理人|管理者|運営|コーヒー豆人|^豆人$|公式|admin/.test(k)) return ME === OWNER;   /* 運営のふりを防ぐ */
+  if (NAMEOK.has(k)) return NAMEOK.get(k);
+  const raw = String(name).trim(), nf = raw.normalize('NFKC');
+  const V = [...new Set([raw, nf, k, k.toUpperCase(), k[0].toUpperCase() + k.slice(1), k + 'さん', nf.replace(/\s/g, '')])].map(x => x.slice(0, 20));
+  try {
+    const s = await timeout(getDocs(query(collection(db, 'acts'), where('name', 'in', V), limit(300))), 8000, '名前の確認');
+    const A = s.docs.map(d => d.data()).filter(a => UIDOK(a.uid)).sort((a, b) => ((a.at && a.at.seconds) || 0) - ((b.at && b.at.seconds) || 0));
+    const ok = !A.length || A[0].uid === ME; NAMEOK.set(k, ok); return ok;
+  } catch (e) { return true; }   /* 確認できないときは投稿を止めない */
+}
+const takenMsg = n => `「${n}」は、ほかの人が使っている名前です。別の名前にしてください。（前に自分で使った名前なら、ランキングのページで引き継ぎコードを入れると使えます）`;
+
 /* 投稿（ランク対応のルールが未設定でも投稿できるようにする） */
 async function postDoc(coll, d) {
   const den = e => e && e.code === 'permission-denied';
+  const who = coll === 'beans' ? d.by : coll === 'reviews' ? d.name : '';
+  if (who && !(await nameFree(who))) { if (normName(myName()) === normName(who)) store.set('czName', ''); const e = new Error(takenMsg(who)); e.code = 'name-taken'; throw e; }
   const tries = [];
   if (!RANK_OFF) tries.push({ ...d, uid: ME });
   if ('area' in d) { const x = { ...d }; delete x.area; if (!RANK_OFF) tries.push({ ...x, uid: ME }); tries.push(x); } else tries.push(d);
@@ -274,8 +294,8 @@ async function myCard(box) {
   if (nx) { const pr = el('div', 'prog'); const i = el('i'); i.style.width = Math.min(100, (pt - R.p) / (nx.p - R.p) * 100) + '%'; pr.append(i); box.append(pr, el('p', 'mcn', `あと${nx.p - pt}ptで「${nx.n}」に焙煎アップ`)); }
   else box.append(el('p', 'mcn', '最高ランクに到達！あなたは伝説です。'));
   if (box.classList.contains('mini')) { const a = el('a', 'mclink', 'バッジ・ランキングを見る'); a.href = ROOT + 'ranking.html'; box.append(a); if (RANK_OFF) box.hidden = true; return; }
-  const nm = el('label', 'mcname'); const inp = el('input'); inp.maxLength = 20; inp.value = inp.defaultValue = myName(); inp.placeholder = 'ニックネーム'; inp.onchange = () => { store.set('czName', inp.value.trim().slice(0, 20)); document.querySelectorAll('input[name=nm],input[name=by]').forEach(x => { if (!x.value) x.value = inp.value.trim(); }); };
-  nm.append(el('span', null, 'ニックネーム'), inp); box.append(nm);
+  const nm = el('label', 'mcname'), nmMsg = el('p', 'mcn'); nmMsg.setAttribute('role', 'status'); const inp = el('input'); inp.maxLength = 20; inp.value = inp.defaultValue = myName(); inp.placeholder = 'ニックネーム'; inp.onchange = async () => { const nv = inp.value.trim().slice(0, 20); if (nv && !(await nameFree(nv))) { inp.value = myName(); nmMsg.textContent = takenMsg(nv); return; } nmMsg.textContent = nv ? 'この名前を使えます。' : ''; store.set('czName', inp.value.trim().slice(0, 20)); document.querySelectorAll('input[name=nm],input[name=by]').forEach(x => { if (!x.value) x.value = inp.value.trim(); }); };
+  nm.append(el('span', null, 'ニックネーム'), inp); box.append(nm, nmMsg);
   const bg = el('div', 'badges'); BADGES.forEach(b => { const on = b.t(A); const x = el('span', 'bdg' + (on ? ' on' : ''), (on ? '' : '') + b.n); x.title = b.d; bg.append(x); }); box.append(bg);
   const dt = el('details', 'hand'); dt.append(el('summary', null, '別のスマホ・パソコンでも続ける（引き継ぎコード）'));
   dt.append(el('p', 'note', 'このコードを別の端末で入力すると、同じランクで続けられます。人に教えないでください。'));
@@ -604,7 +624,7 @@ async function shopShots(ids) {
 const fitShot = src => new Promise((ok, ng) => { const i = new Image(); i.onerror = ng; i.onload = () => { for (const m of [720, 640, 560, 480, 400]) for (const q of [0.74, 0.62, 0.5, 0.4]) { const r = Math.min(1, m / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * r); c.height = Math.round(i.naturalHeight * r); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); const d = c.toDataURL('image/jpeg', q); if (d.length < 59000) return ok(d); } ng(new Error('big')); }; i.src = src; });
 const sh = $('.shead');
 if (sh) {
-  const S = sh.dataset.shop, N = sh.dataset.name, ids = SLOT.map(n => `${S}-${n}`), box = $('.sph', sh), form = $('.phform', sh), open = $('[data-addph]', sh), msg = $('.msg', form), pv = $('.pv', form), inp = $('input[type=file]', form);
+  const S = sh.dataset.shop, N = sh.dataset.name, ids = SLOT.map(n => `${S}-${n}`), box = $('.sph', sh), form = $('.phform', sh), open = $('[data-addph]', sh), msg = $('.msg:not(.aist)', form), pv = $('.pv', form), inp = $('input[type=file]', form);
   let have = {}, pick = null;
   const draw = () => {
     const L = ids.filter(i => have[i]); if (!L.length) return;
@@ -711,24 +731,42 @@ ${list}
 /* ---- 豆カード ---- */
 const barEl = (l, v) => { const d = el('div', 'bar'); const i = el('i'); const b = el('b'); b.style.width = (v * 20) + '%'; i.append(b); d.append(el('span', null, l), i, el('em', null, ['とても控えめ', '控えめ', 'ほどよい', 'しっかり', 'とても強い'][v - 1])); return d; };
 /* ---- 写真のある豆を、おすすめとして上に出す ---- */
-const recentBeans = (() => { let p; return () => p || (p = getDocs(query(collection(db, 'beans'), orderBy('at', 'desc'), limit(40))).then(s => s.docs.map(d => ({ ...d.data(), id: d.id })))); })();
+const recentBeans = (() => { let p; return () => p || (p = getDocs(query(collection(db, 'beans'), orderBy('at', 'desc'), limit(40))).then(s => s.docs.map(d => ({ ...d.data(), id: d.id }))).catch(e => { p = null; throw e; })); })();
 const pw = $('[data-photo]');
 if (pw) (async () => {
-  const secs = o => (o && o.at && o.at.seconds) || 0, one = p => p.catch(() => null);
-  const [B, V, L] = await Promise.all([one(recentBeans()), one(getDocs(query(collection(db, 'covers'), orderBy('at', 'desc'), limit(24)))), catalog(), one(Rate.load())]);
-  const Z = window.czRate || {}, I = [];
-  ((V && V.docs) || []).forEach(d => { const c = L.find(x => x.s === d.id), t = d.data().thumb; if (c && okPhoto(t)) I.push({ k: c.s, u: 'beans/' + c.s + '.html', img: t, n: c.n, b: c.b, r: GW[c.w] || '', t: secs(d.data()) }); });
-  (B || []).forEach(c => { const f = photosOf(c)[0]; if (f && !c.match && c.name) I.push({ k: 'u-' + c.id, u: 'community.html#b-' + c.id, img: f, n: c.name, b: c.shop, r: roastOf(c), t: secs(c) }); });
-  /* 星の低い豆は出さない。星の高い順、同じなら新しい順 */
-  const G = I.filter(x => !Z[x.k] || Z[x.k].s / Z[x.k].n >= 3).sort((a, b) => ((Z[b.k] || {}).w || 3.5) - ((Z[a.k] || {}).w || 3.5) || b.t - a.t).slice(0, 8);
-  if (!G.length) return;
-  $('.grid', pw).append(...G.map(x => {
-    const a = el('a', 'card'); a.href = ROOT + x.u; a.dataset.rt = 1;
-    const im = el('img', 'th'); im.src = x.img; im.alt = x.n + 'の写真'; const cb = el('span', 'cb'); cb.append(el('strong', null, x.n));
-    const o = Z[x.k]; if (o) { const s = el('span', 'crt'); s.append(el('b', null, `★${avg(o)}`), el('span', null, `（${o.n}件）`)); cb.append(s); }
-    cb.append(el('span', 'sh', x.b)); if (x.r) cb.append(el('span', 'mt', x.r)); a.append(im, cb); return a;
-  }));
-  pw.hidden = false;
+  /* 前回の結果をすぐ出す → 届いた分から入れかえる → だめなら「もう一度」を出す。通信が遅くても欄ごと消えないようにする */
+  const KEY = 'czPhoto1', grid = $('.grid', pw), secs = o => (o && o.at && o.at.seconds) || 0;
+  let B = null, V = null, L = [], shown = '';
+  const draw = G => {
+    const sig = JSON.stringify(G.map(x => [x.k, x.a, x.c, x.img.length])); if (sig === shown) return; shown = sig;
+    grid.replaceChildren(...G.map(x => {
+      const a = el('a', 'card'); a.href = ROOT + x.u; a.dataset.rt = 1;
+      const im = el('img', 'th'); im.src = x.img; im.alt = x.n + 'の写真'; const cb = el('span', 'cb'); cb.append(el('strong', null, x.n));
+      if (x.c) { const s = el('span', 'crt'); s.append(el('b', null, `★${x.a}`), el('span', null, `（${x.c}件）`)); cb.append(s); }
+      cb.append(el('span', 'sh', x.b)); if (x.r) cb.append(el('span', 'mt', x.r)); a.append(im, cb); return a;
+    }));
+  };
+  const small = d => new Promise(ok => { const i = new Image(); i.onerror = () => ok(d); i.onload = () => { const k = Math.min(1, 360 / Math.min(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = i.naturalWidth * k; c.height = i.naturalHeight * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', .7)); }; i.src = d; });
+  const pickUp = () => {
+    const Z = window.czRate || {}, I = [];
+    (V || []).forEach(d => { const c = L.find(x => x.s === d.id); if (c && okPhoto(d.thumb)) I.push({ k: c.s, u: 'beans/' + c.s + '.html', img: d.thumb, n: c.n, b: c.b, r: GW[c.w] || '', t: secs(d) }); });
+    (B || []).forEach(c => { const f = photosOf(c)[0]; if (f && !c.match && c.name) I.push({ k: 'u-' + c.id, u: 'community.html#b-' + c.id, img: f, n: c.name, b: c.shop, r: roastOf(c), t: secs(c) }); });
+    /* 星の低い豆は出さない。星の高い順、同じなら新しい順 */
+    return I.filter(x => !Z[x.k] || Z[x.k].s / Z[x.k].n >= 3).sort((a, b) => ((Z[b.k] || {}).w || 3.5) - ((Z[a.k] || {}).w || 3.5) || b.t - a.t).slice(0, 8).map(x => { const o = Z[x.k]; return { ...x, a: o ? avg(o) : '', c: o ? o.n : 0 }; });
+  };
+  let old = []; try { old = (JSON.parse(localStorage.getItem(KEY) || '[]') || []).filter(x => x && okPhoto(x.img) && /^(beans|community)[\w\/.#-]+$/.test(x.u)); } catch (e) {}
+  if (old.length) draw(old);
+  const fail = () => { if (grid.querySelector('.card')) return; const p = el('p', 'note', '写真を読み込めませんでした。通信の状態を確認してください。'), b = el('button', 'btn', 'もう一度読み込む'); b.type = 'button'; b.onclick = () => location.reload(); grid.replaceChildren(p, b); };
+  const upd = () => { if (B && V) { const G = pickUp(); if (G.length) draw(G); } else if (!old.length) { const G = pickUp(); if (G.length) draw(G); } };
+  const again = async f => { for (let i = 0; ; i++) try { return await timeout(f(), 20000, '読み込み'); } catch (e) { if (i >= 2) throw e; await new Promise(r => setTimeout(r, 1500 * (i + 1))); } };
+  Rate.load().then(upd).catch(() => {});
+  const r = await Promise.allSettled([
+    again(recentBeans).then(x => { B = x; upd(); }),
+    again(async () => { if (!L.length) L = await catalog(); return getDocs(query(collection(db, 'covers'), orderBy('at', 'desc'), limit(24))); }).then(s => { V = s.docs.map(d => ({ ...d.data(), id: d.id })); upd(); })]);
+  if (r.some(x => x.status === 'rejected')) return fail();
+  const G = pickUp(); if (!G.length) { pw.hidden = true; return; }
+  draw(G);
+  setTimeout(async () => { try { const S = []; for (const x of pickUp()) S.push({ ...x, img: await small(x.img) }); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }, 4000);
 })();
 function beanCard(c) {
   const a = el('div', 'card'); if (c.id) a.id = 'b-' + c.id;
@@ -756,7 +794,7 @@ if (lb) {
 /* ---- みんなが追加した豆 ---- */
 const cb = $('#community');
 if (cb) {
-  const list = $('.cblist', cb), form = $('form', cb), msg = $('.msg', cb), ai_st = $('.aist', cb);
+  const list = $('.cblist', cb), form = $('form', cb), msg = $('.msg:not(.aist)', cb), ai_st = $('.aist', cb);
   const lv = n => { const v = Math.round(+n); return v >= 1 && v <= 5 ? v : 0; };
   const mbox = el('div', 'mbox'); mbox.hidden = true; ai_st.after(mbox);
   let matchSlug = '', coverIdx = -1, preset = null;

@@ -231,3 +231,12 @@ document.querySelectorAll('#af [data-p]').forEach(function(b){b.addEventListener
 ['ar','ah'].forEach(function(i){var b=document.getElementById(i);b.addEventListener('click',function(){f[i]=f[i]?0:1;press(b,f[i]);lim=40;run()})});
 var an=document.getElementById('an');an.addEventListener('click',function(){if(!navigator.geolocation){c.textContent='この端末では現在地が使えません。駅名で探してください。';return}c.textContent='現在地を調べています…';navigator.geolocation.getCurrentPosition(function(g){here=g.coords;var R=Math.PI/180;L.forEach(function(x){var a=(x.dataset.la-here.latitude)*111,b=(x.dataset.lo-here.longitude)*111*Math.cos(here.latitude*R);x._d=Math.sqrt(a*a+b*b);x.querySelector('em').textContent='ここから約'+(x._d<1?Math.round(x._d*100)*10+'m':x._d.toFixed(1)+'km')});L.sort(function(a,b){return a._d-b._d}).forEach(function(x){ul.appendChild(x)});press(an,true);lim=40;run()},function(){c.textContent='現在地が使えませんでした。位置情報を許可するか、駅名で探してください。'},{timeout:10000,maximumAge:300000})});
 run()})();
+
+/* 写真つきの豆：前に読んだ分を先に出し、ずっと読めないときは「もう一度」を出す */
+(function(){var g=document.querySelector('[data-photo] .grid');if(!g)return;
+var R=(document.querySelector('link[rel=manifest]')||{getAttribute:function(){return ''}}).getAttribute('href').replace(/manifest.*/,''),O=[];
+try{O=JSON.parse(localStorage.getItem('czPhoto1')||'[]')||[]}catch(e){}
+function el(t,c,x){var n=document.createElement(t);if(c)n.className=c;if(x)n.textContent=x;return n}
+O=O.filter(function(x){return x&&/^data:image\/jpeg;base64,/.test(x.img)&&/^(beans|community)[\w\/.#-]+$/.test(x.u)});
+if(O.length)g.replaceChildren.apply(g,O.map(function(x){var a=el('a','card'),i=el('img','th'),b=el('span','cb');a.href=R+x.u;a.setAttribute('data-rt','1');i.src=x.img;i.alt=x.n+'の写真';b.append(el('strong','',x.n));if(x.c){var s=el('span','crt');s.append(el('b','','★'+x.a),el('span','','（'+x.c+'件）'));b.append(s)}b.append(el('span','sh',x.b));if(x.r)b.append(el('span','mt',x.r));a.append(i,b);return a}));
+setTimeout(function(){if(g.querySelector('.card,.btn'))return;var b=el('button','btn','もう一度読み込む');b.type='button';b.onclick=function(){location.reload()};g.replaceChildren(el('p','note','写真を読み込めませんでした。通信の状態を確認してください。'),b)},25000)})();

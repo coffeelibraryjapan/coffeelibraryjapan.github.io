@@ -684,3 +684,14 @@ a.shopc{display:block;border:0;padding:0;text-align:center}.shopc::after,.shopc:
 .cst{margin:10px 0 6px}.csum{margin:0;font-size:13px}.csum b{color:#96600f;font-weight:600;font-size:16px}.crow{display:flex;max-width:240px}.crow button{flex:1;min-width:0;height:44px;border:0;background:none;padding:0;font-size:27px;line-height:1;color:#bdb9b2;cursor:pointer}.crow button.on{color:#b9781f}.crow button:disabled{cursor:default}.crow button:focus-visible{outline:2px solid var(--acc)}.cmsg{margin:0;font-size:13px}.cgo{border:0;border-radius:0;cursor:pointer;font-family:inherit;padding:10px 12px;font-size:14px;margin-top:6px}.cgo[hidden]{display:none}
 
 [data-photo][hidden]{display:none}
+
+[data-photo] .grid>.note{grid-column:1/-1;text-align:center;margin:20px 0}[data-photo] .grid>.btn{grid-column:1/-1;justify-self:center;border:0;cursor:pointer;font-family:inherit}
+
+/* トップのいちばん上：写真つきの豆（横にすべらせて見る） */
+main>section.ptop{margin:20px 0 0;padding:0}.pth{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 10px}.pth h2{margin:0;font-size:17px;text-align:left;letter-spacing:0;line-height:1.5}.pth a{flex:none;font-size:13.5px;padding:8px 0}
+.ptop .grid{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -20px;padding:0 20px 6px;min-height:212px;scrollbar-width:none;align-items:flex-start}.ptop .grid::-webkit-scrollbar{display:none}
+.ptop .grid>.card{flex:0 0 136px;width:136px;scroll-snap-align:start;scroll-margin-left:20px}.ptop .card .cb{padding-top:8px;gap:1px}.ptop .card strong{font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ptop .card .sh{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.ptop .card .mt{display:none}
+.ptop .grid>.note,.ptop .grid>.btn{margin:auto;flex:0 1 auto}
+@media(min-width:821px){main>section.ptop{margin-top:34px}.pth h2{font-size:22px}.ptop .grid{margin:0;padding:0 0 6px;gap:20px}.ptop .grid>.card{flex-basis:200px;width:200px}}
+
+.ptop .grid:has(>.btn){display:grid;justify-items:center;align-content:center;gap:12px}.ptop .grid>.btn{white-space:nowrap}
