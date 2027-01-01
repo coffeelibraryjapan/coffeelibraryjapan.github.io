@@ -39,7 +39,7 @@
   var cls=function(c){return 'r'+c.g+' t'+(c.d?'d':c.A>=4?'f':c.B>=4?'b':'m')};
   var bag=function(c){return '<img class="bag" src="'+ROOT+'assets/pic/'+c.v+'.webp" width="560" height="560" alt="" loading="lazy">'};
   var pad=function(n){return ('00'+n).slice(-3)};
-  var card=function(c,why){return '<a class="card" href="'+ROOT+'beans/'+esc(c.s)+'.html"><img class="pic" src="'+ROOT+'assets/pic/'+c.v+'.webp" width="560" height="560" alt="" loading="lazy"><span class="cb"><strong>'+esc(c.n)+'</strong><span class="sh">'+esc(c.b)+'</span><span class="mt">'+[GW[c.w],c.d?'デカフェ':'',esc(c.l)].filter(Boolean).join('・')+'</span>'+(!why&&c.m?'<span class="fit">'+esc(c.m)+'</span>':'')+(why?'<span class="why">'+esc(why)+'</span>':'')+'<span class="mt">'+esc(c.y)+'</span></span></a>'};
+  var card=function(c,why){return '<a class="card" href="'+ROOT+'beans/'+esc(c.s)+'.html"><img class="pic" src="'+ROOT+'assets/pic/'+c.v+'.webp" width="560" height="560" alt="" loading="lazy"><span class="cb"><strong>'+esc(c.n)+'</strong><span class="sh">'+esc(c.b)+'</span><span class="mt">'+[GW[c.w],c.d?'デカフェ':'',esc(c.l)].filter(Boolean).join('・')+'</span>'+(why?'<span class="why">'+esc(why)+'</span>':'')+'<span class="mt">'+esc(c.y)+'</span></span></a>'};
   var ev=function(n,d){try{window.gtag&&gtag('event',n,d||{})}catch(e){}};
   var share=function(t,u){return 'https://twitter.com/intent/tweet?text='+encodeURIComponent(t+' #コーヒー豆図鑑')+'&url='+encodeURIComponent('https://coffeelibraryjapan.github.io/'+u)};
 
@@ -56,7 +56,7 @@
   var jget=function(k,f){try{return JSON.parse(localStorage.getItem(k)||'null')||f}catch(e){return f}},jset=function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
   var SLG=/^[a-z]+-\d{3}$/;
   var auto=function(A){var x=load(),no=jget('czUn',{}),n=0;A.forEach(function(s){if(SLG.test(s)&&!x.d[s]&&!no[s]){x.d[s]=Date.now();delete x.w[s];n++}});if(n)save(x);return n};
-  auto(Object.keys(jget('czStar',{})));
+  auto(Object.keys(jget('czStar',{})).concat(Object.keys(jget('czPoint',{}))));
   window.czStamp=function(s){var no=jget('czUn',{});delete no[s];jset('czUn',no);if(auto([s]))document.dispatchEvent(new Event('czstamp'))};
   var toggle=function(s,k){var x=load();if(k==='d'){var no=jget('czUn',{});if(x.d[s])no[s]=1;else delete no[s];jset('czUn',no)}if(x[k][s])delete x[k][s];else{x[k][s]=Date.now();if(k==='d')delete x.w[s];ev(k==='d'?'stamp_drunk':'stamp_want',{bean:s})}save(x);return x};
   var nD=function(){return Object.keys(load().d).length};
@@ -96,7 +96,7 @@
           r[0].forEach(function(c){var p=(c.photos||[]).filter(okp)[0];if(SLG.test(c.match||'')){S.push(c.match);if(p)W.push(mini(p).then(function(d){P[c.match]=d}));return}
             if(!c.name||E.some(function(y){return y.n===c.name&&y.b===c.shop}))return;var y={id:c._id,n:c.name,b:c.shop,p:''};E.push(y);if(p)W.push(mini(p).then(function(d){y.p=d}))});
           auto(S);M.E=E;draw();var d=Object.keys(load().d).filter(function(s){return SLG.test(s)}).slice(0,30),f=['thumb'];f.ids=d;
-          return Promise.all(W.concat(d.length?ask('covers',f).then(function(A){return Promise.all(A.filter(function(a){return okp(a.thumb)}).map(function(a){return mini(a.thumb).then(function(t){P[a._id]=t})}))}).catch(function(){}):[])).then(function(){M.P=P;jset('czMine',{E:M.E,P:P});draw();zs.textContent='投稿した豆と星をつけた豆は、自動で「飲んだ」になります。'})
+          return Promise.all(W.concat(d.length?ask('covers',f).then(function(A){return Promise.all(A.filter(function(a){return okp(a.thumb)}).map(function(a){return mini(a.thumb).then(function(t){P[a._id]=t})}))}).catch(function(){}):[])).then(function(){M.P=P;jset('czMine',{E:M.E,P:P});draw();zs.textContent='投稿した豆と点数をつけた豆は、自動で「飲んだ」になります。'})
         }).catch(function(){zs.textContent='投稿した豆を読み込めませんでした。電波のよいところで開き直してください。'})})();
       zl.addEventListener('click',function(e){var b=e.target.closest('button[data-s]');if(!b)return;var x=toggle(b.dataset.s,'d'),li=b.parentNode,on=!!x.d[b.dataset.s];li.className=on?'on pop':'';b.setAttribute('aria-pressed',on);var d=b.closest('.zg'),g=B[+d.dataset.g],n=g.L.filter(function(c){return x.d[c.s]}).length;$('em',d).textContent=n+' / '+g.L.length;$('.zp i',d).style.width=(n/g.L.length*100)+'%';head()});
       $$('[data-z]').forEach(function(b){b.onclick=function(){mode=b.dataset.z;$$('[data-z]').forEach(function(y){y.setAttribute('aria-pressed',y===b)});draw()}});
@@ -178,52 +178,61 @@
     if(b.dataset.g!=null){sgG=b.dataset.g;if(sgN<9999)sgN=24;if(!sgB)sgN=9999;sgDraw()}
     else $$('.sgrp').forEach(function(s){s.hidden=!!b.dataset.t&&s.dataset.t!==b.dataset.t})})});
 
-  /* ===== 診断 ===== */
+  /* ===== 診断 =====
+     ①条件（お店の種類・予算・カフェイン）で先にしぼる ②残った豆を、酸味・苦味・コク・お店の風味の説明で近い順に並べる */
   var QS=[
-    {q:'コーヒー、いつ飲む？',a:[['朝の一杯に','am'],['仕事や勉強中','work'],['おやつと一緒に','snack'],['夜、のんびり','night']]},
-    {q:'いつもの飲み方は？',a:[['ブラック','black'],['ミルクをたっぷり','milk'],['アイスで','ice'],['その日の気分','any']]},
-    {q:'ひとつ選ぶなら？',a:[['ベリータルト','berry'],['ナッツクッキー','nut'],['ビターチョコ','choco'],['カステラ','cake']]},
-    {q:'苦手なコーヒーは？',a:[['酸っぱい','sour'],['苦い','bitter'],['薄い','thin'],['とくにない','none']]},
-    {q:'どこで買いたい？',a:[['スーパー・通販','ichiba'],['カフェチェーン','chain'],['専門店','senmon'],['どこでもいい','all']]}];
-  var TY={
-    fruit:['朝つみフルーツ派','果物のような明るい酸味と、花の香りが好きなタイプ。浅煎りをブラックで。',4.5,1.8,2.2,'f1'],
-    balance:['ひだまりバランス派','酸味も苦味もほどよい、毎日飲める味が好きなタイプ。中煎りのブレンドが合います。',2.8,2.8,3,'m2'],
-    nuts:['木の実まろやか派','角のない甘みと香ばしさが好きなタイプ。酸味の少ない中煎りから始めて。',1.8,2.9,3.2,'m2'],
-    bitter:['たき火ビター派','どっしりした苦味とコクが好きなタイプ。深煎りをゆっくりどうぞ。',1.3,4.6,4.6,'b3'],
-    milk:['ミルクなかよし派','ミルクに負けないコクがほしいタイプ。深煎りを濃いめに淹れて。',1.4,4.2,4.5,'b3'],
-    ice:['きりっとアイス派','冷たくしてもぼやけない、後味のよい苦味が好きなタイプ。',1.7,4,3.6,'b3'],
-    decaf:['夜ふかしデカフェ派','時間を気にせず飲みたいタイプ。カフェインを抜いた豆から選びました。',2,3.2,3.2,'d2'],
-    trip:['きまぐれ冒険派','決まった味より、新しい出会いが好きなタイプ。個性の強い豆を選びました。',3.8,2.4,3,'f1']};
-  var tb=function(k){return '<img class="bag xl" src="'+ROOT+'assets/pic/'+{fruit:'ethiopia-10',balance:'blend-20',nuts:'brazil-20',bitter:'indonesia-30',milk:'blend-32',ice:'colombia-30',decaf:'decaf-20',trip:'kenya-10'}[k]+'.webp" width="560" height="560" alt="">'};
-  var typeOf=window.__czType=function(a){
-    if(a[0]==='night'&&a[1]!=='ice')return 'decaf';
-    if(a[1]==='milk')return 'milk';
-    if(a[1]==='ice')return a[2]==='berry'&&a[3]!=='sour'?'fruit':'ice';
-    if(a[2]==='berry'&&a[3]!=='sour')return a[1]==='any'&&a[3]==='none'?'trip':'fruit';
-    if(a[2]==='choco'&&a[3]!=='bitter')return 'bitter';
-    if(a[3]==='thin')return 'bitter';
-    if(a[3]==='sour'||a[2]==='nut')return 'nuts';
-    if(a[1]==='any'&&a[3]==='none')return 'trip';
-    return 'balance'};
-  var pick=window.__czPick=function(L,k,a){var t=TY[k],A=t[2],B=t[3],K=t[4];
-    if(a[3]==='sour')A=Math.min(A,1.6);if(a[3]==='bitter')B=Math.min(B,2.2);if(a[3]==='thin')K=Math.max(K,4);
-    var W=L.filter(function(c){return !!c.d===(k==='decaf')});
-    var sc=function(c){return Math.hypot((c.A-A)*(a[3]==='sour'?1.6:1),(c.B-B)*(a[3]==='bitter'?1.6:1),c.K-K)+(k==='decaf'||a[3]==='bitter'?0:Math.abs(c.g-t[5][1])*.8)+(a[3]==='bitter'&&c.B>=4||a[3]==='sour'&&c.A>=4?4:0)+(c.l?.25:0)+(a[4]&&a[4]!=='all'&&c.t!==a[4]?3:0)};
-    var hs=function(c){var h=7,z=a.join('')+c.s;for(var i=0;i<z.length;i++)h=(h*31+z.charCodeAt(i))%99991;return h};
-    W=W.slice().sort(function(x,y){return sc(x)-sc(y)||hs(x)-hs(y)});
-    var out=[];W.forEach(function(c){if(out.length<3&&!out.some(function(o){return o.b===c.b}))out.push(c)});W.forEach(function(c){if(out.length<3&&out.indexOf(c)<0)out.push(c)});return out};
-  var why=function(c){var w=[];if(c.A>=4)w.push('明るい酸味');else if(c.A<=2)w.push('酸味ひかえめ');if(c.B>=4)w.push('しっかりした苦味');else if(c.B<=2)w.push('苦味ひかえめ');if(c.K>=4)w.push('豊かなコク');if(c.d)w.push('カフェインレス');return (w.slice(0,2).join('、')||'酸味と苦味がほどよい')+'の'+GW[c.w]};
-  $$('[data-types]').forEach(function(b){b.innerHTML=Object.keys(TY).map(function(k){return '<div>'+tb(k)+'<strong>'+TY[k][0]+'</strong><p>'+TY[k][1]+'</p></div>'}).join('')});
+    {k:'kind',q:'何を大事にして選びたい？',a:[['コスパ','安くておいしい、毎日用の豆','cospa'],['スペシャルティ','産地や農園にこだわった専門店の豆','special'],['買いやすさ','スーパーやカフェチェーンの豆','handy'],['味が合えば何でも','','any']]},
+    {k:'yen',q:'100gあたり、いくらまで？',a:[['700円まで','','700'],['1,000円まで','','1000'],['1,500円まで','','1500'],['気にしない','','0']]},
+    {k:'drink',q:'どうやって飲む？',a:[['ブラック','','black'],['ミルクを入れる','','milk'],['アイス','','ice'],['いろいろ','','any']]},
+    {k:'acid',q:'コーヒーの酸味は？',a:[['好き','果物のようなさわやかさ','like'],['少しなら好き','','some'],['苦手','酸っぱいのはいや','no'],['よく分からない','','any']]},
+    {k:'body',q:'苦味と濃さは？',a:[['苦くて濃い','','strong'],['ほどほど','','mid'],['軽くてすっきり','','light'],['よく分からない','','any']]},
+    {k:'note',q:'どんな香りが好き？',a:[['果物や花','','fruit'],['ナッツやチョコ','','nut'],['キャラメルや黒糖','香ばしくて甘い','sweet'],['おまかせ','','any']]},
+    {k:'caf',q:'カフェインは？',a:[['ふつうでいい','','on'],['カフェインレスがいい','夜に飲むなど','off']]}];
+  var KW={fruit:/ベリー|柑橘|オレンジ|レモン|ライム|グレープフルーツ|シトラス|ピーチ|白桃|黄桃|アプリコット|りんご|リンゴ|アップル|チェリー|ぶどう|グレープ|マスカット|トロピカル|マンゴー|パイン|洋梨|和梨|ライチ|プラム|カシス|みかん|果実|果物|フルーツ|フルーティ|フローラル|ジャスミン|紅茶|ベルガモット|花/,
+    nut:/ナッツ|アーモンド|くるみ|カシュー|ピーカン|チョコ|ココア|カカオ/,sweet:/カラメル|キャラメル|黒糖|ブラウンシュガー|メープル|はちみつ|蜂蜜|ハチミツ|ハニー|香ばし|トースト/};
+  var yen=function(n){return String(n).replace(/\B(?=(\d{3})+$)/g,',')};
+  /* 条件に合うか。値段が分からない豆は、予算かコスパを選んだときは出さない */
+  var fits=function(c,a){if(!!c.d!==(a.caf==='off'))return false;
+    if(a.kind==='special'&&!c.u)return false;if(a.kind==='handy'&&c.t!=='chain'&&c.t!=='ichiba')return false;
+    if((+a.yen||a.kind==='cospa')&&!c.q)return false;if(+a.yen&&c.q>+a.yen)return false;
+    if(a.acid==='no'&&c.A>=4)return false;if(a.acid==='like'&&c.A<=2)return false;
+    if(a.body==='light'&&c.B>=4)return false;if(a.body==='strong'&&c.B<=2)return false;return true};
+  var dist=function(c,a){var d=0,A={like:4.5,some:3,no:1.5}[a.acid],B={strong:4.5,mid:3,light:1.5}[a.body],K={strong:4.5,mid:3,light:2}[a.body];
+    d+=A?Math.abs(c.A-A):Math.abs(c.A-3)*.25;d+=B?Math.abs(c.B-B)+Math.abs(c.K-K)*.6:(Math.abs(c.B-3)+Math.abs(c.K-3))*.25;
+    if(a.drink==='milk')d+=Math.max(0,4-c.K)*.8+Math.max(0,3-c.B)*.6;
+    if(a.drink==='ice'&&a.note!=='fruit'&&a.acid!=='like')d+=Math.max(0,3-c.w)*.7;
+    if(KW[a.note])d+=KW[a.note].test(c.f)?0:1.6;
+    if(a.kind==='cospa')d+=c.q/500;
+    if(a.kind==='special')d+=/記載なし/.test(c.p)?.4:0;
+    if(c.l)d+=.3;var z=(window.czRate||{})[c.s];if(z)d-=(z.w-7)*.15;return d};
+  var pick=window.__czPick=function(L,a){var W=L.filter(function(c){return fits(c,a)}),hit=W.length,loose='';
+    if(W.length<3&&+a.yen){var b={};for(var k in a)b[k]=a[k];b.yen='0';var M=L.filter(function(c){return fits(c,b)&&W.indexOf(c)<0}).sort(function(x,y){return (x.q||1e9)-(y.q||1e9)}).slice(0,3-W.length);if(M.length){W=W.concat(M);loose='予算に合う豆が少なかったので、予算を超えるか、値段が分からない豆も入れました。'}}
+    if(W.length<3){var b2={caf:a.caf,acid:a.acid,body:'any',yen:a.yen,kind:a.kind,drink:a.drink,note:a.note},M2=L.filter(function(c){return fits(c,b2)&&W.indexOf(c)<0}).sort(function(x,y){return dist(x,a)-dist(y,a)}).slice(0,3-W.length);if(M2.length){W=W.concat(M2);loose+='味の条件を少し広げました。'}}
+    if(W.length<3){var b3={caf:a.caf,acid:a.acid,body:'any',yen:'0',kind:'any',drink:a.drink,note:a.note},M3=L.filter(function(c){return fits(c,b3)&&W.indexOf(c)<0}).sort(function(x,y){return dist(x,a)-dist(y,a)}).slice(0,3-W.length);if(M3.length){W=W.concat(M3);loose+='お店の種類も広げました。'}}
+    if(!loose)W=W.slice().sort(function(x,y){return dist(x,a)-dist(y,a)||(x.q||1e9)-(y.q||1e9)||x.i-y.i});
+    /* 同じお店ばかりにならないよう、1店ずつ順番に */
+    var out=[],n={};if(loose)out=W;else for(var r=0;out.length<W.length&&out.length<30;r++)W.forEach(function(c){if(out.length<30&&out.indexOf(c)<0&&(n[c.b]||0)<=r&&(r||out.length<3||dist(c,a)<dist(W[0],a)+3)){n[c.b]=(n[c.b]||0)+1;out.push(c)}});
+    return {L:out,hit:hit,loose:loose}};
+  var why=function(c,a){var w=[],m=KW[a.note]&&KW[a.note].exec(c.f);
+    if(c.q)w.push('100gあたり約'+yen(c.q)+'円');else w.push('値段は公式ページで確認');
+    if(a.acid==='no'&&c.A<=2)w.push('酸味ひかえめ');if(a.acid==='like'&&c.A>=4)w.push('明るい酸味');if(a.acid==='some'&&c.A===3)w.push('酸味ほどよい');
+    if(a.body==='strong'&&c.B>=4)w.push('しっかり苦い');if(a.body==='light'&&c.B<=2)w.push('苦味ひかえめ');if(a.body==='mid'&&c.B===3)w.push('苦味ほどよい');
+    if(a.drink==='milk'&&c.K>=4)w.push('ミルクに負けないコク');if(m)w.push('説明に「'+m[0]+'」');return w.join('、')};
+  var title=function(a){var A={like:'さわやかな酸味の',some:'酸味はほどほどの',no:'酸味ひかえめの'}[a.acid]||'',B={strong:'苦くて濃い',mid:'苦味ほどほどの',light:'軽くてすっきりした'}[a.body]||'',N={fruit:'果物や花の香りの',nut:'ナッツやチョコの香りの',sweet:'甘く香ばしい'}[a.note]||'';
+    return ((A&&B?A.replace(/の$/,'で、')+B:A||B||N)||{cospa:'コスパのいい',special:'スペシャルティの',handy:'買いやすい'}[a.kind]||'クセのない')+(a.caf==='off'?'カフェインレス':'豆')};
   $$('[data-quiz]').forEach(function(bx){var a=[],moved=false;
-    var ask=function(){var i=a.length,Q=QS[i];bx.innerHTML='<div class="qh"><span>質問 '+(i+1)+' / '+QS.length+'</span><span class="qp" aria-label="'+QS.length+'問中'+(i+1)+'問目">'+QS.map(function(_,k){return '<i class="'+(k<=i?'on':'')+'"></i>'}).join('')+'</span></div><p class="qq" tabindex="-1">'+Q.q+'</p><div class="qa">'+Q.a.map(function(x){return '<button type="button" data-v="'+x[1]+'">'+x[0]+'</button>'}).join('')+'</div>'+(i?'<button type="button" class="qb">ひとつ戻る</button>':'');if(moved)$('.qq',bx).focus({preventScroll:true})};
-    var done=function(k,own){bx.innerHTML='<p class="note">選んでいます…</p>';beans().then(function(L){var R=pick(L,k,own?a:[]);
-        bx.innerHTML='<div class="qr">'+tb(k)+'<div><span>'+(own?'あなたは':'このタイプは')+'</span><p class="qt" tabindex="-1">'+TY[k][0]+'</p></div></div><p class="qd">'+TY[k][1]+'</p><p class="qs">合う豆はこの3つ</p><div class="grid">'+R.map(function(c){return card(c,why(c))}).join('')+'</div><div class="buy">'+(own?'<a class="btn" data-sh href="'+share('コーヒー豆診断の結果は「'+TY[k][0]+'」でした','shindan.html#'+k)+'" target="_blank" rel="noopener">Xで結果をシェア</a>':'')+'<button type="button" class="btn ghost" data-re>'+(own?'もう一度':'自分も診断する')+'</button></div>';
-        if(own){ev('shindan_done',{type:k});$('.qt',bx).focus({preventScroll:true});var r=bx.getBoundingClientRect();if(r.top<0||r.top>innerHeight*.5)bx.scrollIntoView({block:'start'})}
+    var ans=function(){var o={};QS.forEach(function(q,i){o[q.k]=a[i]});return o};
+    var ask=function(){var i=a.length,Q=QS[i];bx.innerHTML='<div class="qh"><span>質問 '+(i+1)+' / '+QS.length+'</span><span class="qp" aria-label="'+QS.length+'問中'+(i+1)+'問目">'+QS.map(function(_,k){return '<i class="'+(k<=i?'on':'')+'"></i>'}).join('')+'</span></div><p class="qq" tabindex="-1">'+Q.q+'</p><div class="qa">'+Q.a.map(function(x){return '<button type="button" data-v="'+x[2]+'">'+x[0]+(x[1]?'<small>'+x[1]+'</small>':'')+'</button>'}).join('')+'</div>'+(i?'<button type="button" class="qb">ひとつ戻る</button>':'');if(moved)$('.qq',bx).focus({preventScroll:true})};
+    var done=function(){var o=ans();bx.innerHTML='<p class="note">選んでいます…</p>';beans().then(function(L){var R=pick(L,o),t=title(o),sh=3,tags=QS.map(function(q,i){var x=q.a.filter(function(y){return y[2]===a[i]})[0];return /^(any|0|on)$/.test(a[i])?'':x[0].replace(/^苦手$/,'酸味は苦手').replace(/^好き$/,'酸味が好き').replace(/^少しなら好き$/,'酸味は少しなら')}).filter(Boolean);
+        var items=function(f,n){return R.L.slice(f,n).map(function(c){return card(c,why(c,o))}).join('')};
+        bx.innerHTML='<p class="qs">あなたに合うのは</p><p class="qt" tabindex="-1">'+t+'</p>'+(tags.length?'<p class="qtag">'+tags.map(function(x){return '<span>'+x+'</span>'}).join('')+'</p>':'')+'<p class="qd">'+(R.hit?L.length+'種類のうち、条件に合う豆は'+R.hit+'種類。その中から、味が近い順です。':'条件がぴったり合う豆は見つかりませんでした。')+(R.loose?R.loose:'')+'</p><div class="grid">'+items(0,3)+'</div><div class="buy">'+(R.L.length>3?'<button type="button" class="btn ghost" data-more>ほかの候補も見る</button>':'')+'<a class="btn" data-sh href="'+share('コーヒー豆診断の結果は「'+t+'」でした','shindan.html')+'" target="_blank" rel="noopener">Xで結果をシェア</a><button type="button" class="btn ghost" data-re>もう一度</button></div>';
+        var mb=$('[data-more]',bx);if(mb)mb.onclick=function(e){e.stopPropagation();$('.grid',bx).insertAdjacentHTML('beforeend',items(sh,sh+6));sh+=6;if(sh>=R.L.length)mb.remove()};
+        ev('shindan_done',{type:o.kind});$('.qt',bx).focus({preventScroll:true});var r=bx.getBoundingClientRect();if(r.top<0||r.top>innerHeight*.5)bx.scrollIntoView({block:'start'})
       }).catch(function(){bx.innerHTML='<p>豆のデータを読み込めませんでした。</p><button type="button" class="btn ghost" data-re>もう一度ためす</button>'})};
     bx.addEventListener('click',function(e){var b=e.target.closest('button,a[data-sh]');if(!b)return;moved=true;
-      if(b.dataset.v){if(!a.length)ev('shindan_start');a.push(b.dataset.v);a.length<QS.length?ask():done(typeOf(a),true)}
+      if('v' in b.dataset){if(!a.length)ev('shindan_start');a.push(b.dataset.v);a.length<QS.length?ask():done()}
       else if(b.className==='qb'){a.pop();ask()}else if('re' in b.dataset){a=[];ask()}else if('sh' in b.dataset)ev('share',{method:'shindan'})});
-    var h=location.hash.slice(1);if(pg==='shindan'&&TY.hasOwnProperty(h))done(h,false);else ask()});
+    ask()});
 
   /* 長い一覧は少しずつ出す */
   $$('main .grid').forEach(function(b){if(b.id||b.children.length<=36)return;var K=[].slice.call(b.children),n=24,m=document.createElement('button');m.type='button';m.className='btn moreb';

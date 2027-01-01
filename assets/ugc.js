@@ -21,7 +21,8 @@ const PROMPT = `これらの写真は、同じ1つのコーヒー豆の袋の表
  "roast": 焙煎度 1=浅煎り(Light) 2=中煎り(Medium・ハイ) 3=中深煎り(Medium Dark・シティ) 4=深煎り(Dark・フルシティ) 5=極深煎り(French・Italian)（整数。袋に書いてなければ 0）,
  "origin": 産地（例 "ブラジル・コロンビア"、わからなければ ""）,
  "flavor": 味や香りの説明を40文字以内で（袋の説明をもとに自分の言葉で要約）,
- "price": 値段と容量（例 "200g 890円"、写っていなければ ""）,
+ "yen": 税込の値段（円の整数。値札などに写っていなければ 0。推測しない）,
+ "gram": 内容量（gの整数。写っていなければ 0）,
  "A": 酸味 1〜5, "B": 苦味 1〜5, "K": コク 1〜5（袋に味の目安やチャートがはっきり書いてあるときだけ整数で。書いてなければ 0）,
  "cover": 商品パッケージ（袋や箱）の正面＝商品名やデザインが見える面がはっきり写っている写真の番号（1枚目を0とする整数）。パッケージの正面が写った写真がなければ -1}
 写っていない情報を作り話で埋めないでください。`;
@@ -59,7 +60,21 @@ const roastOf = c => { const m = RT.exec(c.flavor || ''); return m ? m[1] : ({ 1
 const flavorOf = c => (c.flavor || '').replace(RT, '');
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text != null) x.textContent = text; return x; };
-const stars = n => '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
+/* 10点満点。保存先の stars は1〜5なので、正確な点数は本文の先頭に書く。前の星5つの評価は2倍にして扱う */
+const scoreOf = r => { const m = /^(?:【|（10点中)(10|[1-9])点/.exec(r.text || ''); return m ? +m[1] : r.stars * 2; };
+const starsFor = n => Math.ceil(n / 2);
+const SW = n => n ? ['', '好みではなかった', 'いまひとつ', 'ふつう', 'おいしい', 'とてもおいしい'][Math.ceil(n / 2)] : '';
+const onlyPt = n => `（10点中${n}点の評価です）`;
+const hasText = r => r.text !== '（星だけの評価です）' && !/^（10点中\d+点の評価です）$/.test(r.text || '') && !/^p-/.test(r.bean || '');
+const textOf = r => String(r.text || '').replace(/^【(10|[1-9])点】/, '');
+/* 同じ人が同じ豆を評価しなおしたら、新しいほうだけ数える（新しい順に並んだ配列を渡す） */
+const latestOnly = R => { const S = new Set(); return R.filter(r => { if (!r.uid) return true; const k = (r.bean || '') + r.uid; if (S.has(k)) return false; S.add(k); return true; }); };
+/* 値段：「150g 933円」「1,690円／200g」などの文字から、金額・容量・100gあたりを出す */
+const priceOf = s => { const t = String(s || '').normalize('NFKC').replace(/,/g, ''), y = /(\d{2,6})\s*円/.exec(t) || /[¥\\]\s*(\d{2,6})/.exec(t), g = /(\d+(?:\.\d+)?)\s*(kg|g|グラム)/i.exec(t); const yen = y ? +y[1] : 0, gram = g ? Math.round(+g[1] * (/kg/i.test(g[2]) ? 1000 : 1)) : 0; return { yen, gram, per: yen && gram >= 10 ? Math.round(yen / gram * 100) : 0 }; };
+const priceText = s => { const p = priceOf(s); return p.per ? `${p.yen.toLocaleString()}円／${p.gram}g（100gあたり${p.per.toLocaleString()}円）` : p.yen ? p.yen.toLocaleString() + '円' : p.gram ? p.gram + 'g' : String(s || ''); };
+const digits = s => +String(s || '').normalize('NFKC').replace(/[^\d]/g, '') || 0;
+/* 金額と容量の入力をたしかめる。問題があれば文、なければ '' */
+const priceErr = (y, g) => y && (y < 50 || y > 100000) ? '金額を確認してください（50〜100,000円）。' : g && (g < 10 || g > 5000) ? '容量を確認してください（10〜5,000g）。' : '';
 const when = t => { try { const d = t.toDate(); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; } catch (e) { return ''; } };
 const okPhoto = p => typeof p === 'string' && p.startsWith('data:image/jpeg;base64,');
 const bad = s => /https?:\/\/|www\./i.test(s) || NG.some(w => s.includes(w));
@@ -137,10 +152,10 @@ function gallery(r, alt) { const g = el('div', 'gal'); photosOf(r).forEach((p, i
 function reviewItem(r, withBean) {
   const li = el('li', 'rvi');
   const top = el('div', 'rvh');
-  top.append(el('span', 'st', stars(r.stars)), el('strong', null, r.name || '名無しさん'), slot(r.uid), el('span', 'dt', when(r.at)));
+  top.append(el('span', 'st', `${scoreOf(r)}/10`), el('strong', null, r.name || '名無しさん'), slot(r.uid), el('span', 'dt', when(r.at)));
   li.append(top);
   if (withBean && r.beanName) { const a = el('a', 'rvb', r.beanName); a.href = `beans/${r.bean}.html`; li.append(a); }
-  li.append(el('p', null, r.text));
+  li.append(el('p', null, textOf(r)));
   if (photosOf(r).length) li.append(gallery(r, r.beanName || '口コミ'));
   return li;
 }
@@ -178,7 +193,7 @@ let RANK_OFF = false;
 
 /* 点数 */
 function calcPt(o) {
-  const L = [o.star ? ['星の評価', 1] : [o.kind === 'review' ? '口コミ' : '豆の登録', o.kind === 'review' ? 2 : 3]];
+  const L = [o.star ? ['点数の評価', 1] : [o.kind === 'review' ? '口コミ' : '豆の登録', o.kind === 'review' ? 2 : 3]];
   if (o.photo) L.push(['写真つき', 1]);
   if (o.pioneer) L.push(['パイオニア（最初の口コミ）', 3]);
   if (o.cover) L.push(['図鑑のサムネイルに採用', 2]);
@@ -442,31 +457,33 @@ function shopPicker(form) {
 
 /* ---- 豆のページ ---- */
 /* ---- 星の評価 ---- */
-const STAR = '（星だけの評価です）';
-const hasText = r => r.text !== STAR;
 const SLUG = /^[a-z]+-\d{3}$/;
 const Rate = {
-  key: 'czRate1',
+  key: 'czRate2',
   async load(fresh) {
-    if (!fresh) try { const o = JSON.parse(sessionStorage.getItem(this.key)); if (o && Date.now() - o.t < 300000) return window.czRate = o.r; } catch (e) {}
+    if (!fresh) try { const o = JSON.parse(sessionStorage.getItem(this.key)); if (o && Date.now() - o.t < 300000) { window.czPrice = o.p || {}; return window.czRate = o.r; } } catch (e) {}
     const h = {}; if (appCheck) try { h['X-Firebase-AppCheck'] = (await timeout(getToken(appCheck), 8000, '確認')).token; } catch (e) {}
-    const q = { structuredQuery: { from: [{ collectionId: 'reviews' }], select: { fields: [{ fieldPath: 'bean' }, { fieldPath: 'stars' }] }, orderBy: [{ field: { fieldPath: 'at' }, direction: 'DESCENDING' }], limit: 2000 } };
+    const q = { structuredQuery: { from: [{ collectionId: 'reviews' }], select: { fields: [{ fieldPath: 'bean' }, { fieldPath: 'stars' }, { fieldPath: 'text' }, { fieldPath: 'uid' }, { fieldPath: 'at' }] }, orderBy: [{ field: { fieldPath: 'at' }, direction: 'DESCENDING' }], limit: 2000 } };
     const res = await fetch(`https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents:runQuery?key=${encodeURIComponent(cfg.apiKey || '')}`, { method: 'POST', headers: h, body: JSON.stringify(q) });
     if (!res.ok) throw new Error('rate ' + res.status);
     const r = {};
-    (await res.json()).forEach(x => { const f = x.document && x.document.fields; if (!f || !f.bean || !f.stars) return; const n = +f.stars.integerValue; if (!(n >= 1 && n <= 5)) return; const o = r[f.bean.stringValue] || (r[f.bean.stringValue] = { n: 0, s: 0 }); o.n++; o.s += n; });
-    for (const k in r) r[k].w = (r[k].s + 3 * 3.5) / (r[k].n + 3);   /* 件数が少ない豆が上に来すぎないようにならす */
-    try { sessionStorage.setItem(this.key, JSON.stringify({ t: Date.now(), r })); } catch (e) {}
+    const sv = f => f ? f.stringValue || '' : '', P = {};
+    const A = (await res.json()).filter(x => x.document && x.document.fields).map(x => { const f = x.document.fields; return { bean: sv(f.bean), text: sv(f.text), uid: sv(f.uid), stars: f.stars ? +f.stars.integerValue : 0, at: f.at ? f.at.timestampValue : '' }; }).filter(x => x.bean && x.stars >= 1 && x.stars <= 5);
+    A.filter(x => /^p-/.test(x.bean)).forEach(x => { const p = x.text.replace(/^【値段】/, ''); if (priceOf(p).yen) (P[x.bean.slice(2)] = P[x.bean.slice(2)] || []).push({ p, at: x.at }); });
+    latestOnly(A.filter(x => !/^p-/.test(x.bean))).forEach(x => { const o = r[x.bean] || (r[x.bean] = { n: 0, s: 0 }); o.n++; o.s += scoreOf(x); });
+    window.czPrice = P;
+    for (const k in r) r[k].w = (r[k].s + 3 * 7) / (r[k].n + 3);   /* 件数が少ない豆が上に来すぎないようにならす */
+    try { sessionStorage.setItem(this.key, JSON.stringify({ t: Date.now(), r, p: P })); } catch (e) {}
     return window.czRate = r;
   }
 };
 const avg = o => (o.s / o.n).toFixed(1);
-const paintRates = () => { const Z = window.czRate; if (!Z) return; document.querySelectorAll('.card[href*="beans/"]:not([data-rt])').forEach(a => { a.dataset.rt = 1; const m = /([a-z]+-\d{3})\.html/.exec(a.getAttribute('href')), o = m && Z[m[1]]; if (!o) return; const sp = el('span', 'crt'); sp.append(el('b', null, `★${avg(o)}`), el('span', null, `（${o.n}件）`)); const cb = $('.cb', a) || a, t = $('strong', cb); t ? t.after(sp) : cb.prepend(sp); }); };
+const paintRates = () => { const Z = window.czRate; if (!Z) return; document.querySelectorAll('.card[href*="beans/"]:not([data-rt])').forEach(a => { a.dataset.rt = 1; const m = /([a-z]+-\d{3})\.html/.exec(a.getAttribute('href')), o = m && Z[m[1]]; if (!o) return; const sp = el('span', 'crt'); sp.append(el('b', null, `★${avg(o)}`), el('span', null, `/10（${o.n}件）`)); const cb = $('.cb', a) || a, t = $('strong', cb); t ? t.after(sp) : cb.prepend(sp); }); };
 (async () => {
   try { await Rate.load(); } catch (e) { return; }
   const Z = window.czRate, K = Object.keys(Z); if (!K.length) return;
   const fo = $('#fo'); if (fo && !$('option[value=r]', fo)) { const o = el('option', null, '評価が高い順'); o.value = 'r'; fo.append(o); }
-  const top = $('[data-top]'), best = K.filter(k => SLUG.test(k) && Z[k].s / Z[k].n >= 4).sort((a, b) => Z[b].w - Z[a].w).slice(0, 8);
+  const top = $('[data-top]'), best = K.filter(k => SLUG.test(k) && Z[k].s / Z[k].n >= 8).sort((a, b) => Z[b].w - Z[a].w).slice(0, 8);
   if (top && best.length >= 2) {
     const L = await catalog(), g = $('.grid', top);
     best.forEach(k => { const c = L.find(x => x.s === k); if (!c) return; const a = el('a', 'card'); a.href = ROOT + 'beans/' + c.s + '.html'; const im = el('img', 'pic'); im.src = ROOT + 'assets/pic/' + c.v + '.webp'; im.width = im.height = 560; im.alt = ''; im.loading = 'lazy'; const cb = el('span', 'cb'); cb.append(el('strong', null, c.n), el('span', 'sh', c.b), el('span', 'mt', GW[c.w] || '')); a.append(im, cb); g.append(a); });
@@ -474,33 +491,53 @@ const paintRates = () => { const Z = window.czRate; if (!Z) return; document.que
   }
   paintRates(); let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; paintRates(); }); }).observe(document.body, { childList: true, subtree: true });
 })();
-/* みんなが登録した豆のカードにつける星 */
-const SW = ['', '好みではなかった', 'いまひとつ', 'ふつう', 'おいしい', 'とてもおいしい'];
+/* みんなが登録した豆のカードにつける点数 */
 function cardStars(id, name, shop) {
-  const bean = 'u-' + id, w = el('div', 'cst'), sum = el('p', 'csum'), row = el('div', 'crow'), m = el('p', 'cmsg'), go = el('button', 'btn cgo', 'この評価を送る'); let n = 0;
-  m.setAttribute('role', 'status'); go.type = 'button'; go.hidden = true; row.setAttribute('role', 'group'); row.setAttribute('aria-label', `${name}の評価`);
-  const draw = k => row.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.n <= k));
-  const show = () => { const o = (window.czRate || {})[bean], mine = myStars()[bean]; sum.replaceChildren(...(o ? [el('b', null, `★${avg(o)}`), el('span', null, `（${o.n}件）`)] : [el('span', null, mine ? '' : '飲んだ人は星を押してください')])); if (mine) { draw(mine); row.querySelectorAll('button').forEach(b => b.disabled = true); m.textContent = 'あなたの評価：' + SW[mine]; go.hidden = true; } };
-  for (let i = 1; i <= 5; i++) { const b = el('button', null, '★'); b.type = 'button'; b.dataset.n = i; b.setAttribute('aria-label', '星' + i); b.onclick = () => { n = i; draw(i); m.textContent = SW[i]; go.hidden = false; }; row.append(b); }
+  const bean = 'u-' + id, w = el('div', 'cst'), sum = el('p', 'csum'), op = el('button', 'cop'), row = el('div', 'crow'), m = el('p', 'cmsg'), go = el('button', 'btn cgo', 'この点数を送る'); let n = 0;
+  m.setAttribute('role', 'status'); op.type = go.type = 'button'; go.hidden = row.hidden = true; row.setAttribute('role', 'group'); row.setAttribute('aria-label', `${name}の点数`);
+  const draw = k => row.querySelectorAll('button').forEach(b => { b.classList.toggle('on', +b.dataset.n === k); b.setAttribute('aria-pressed', +b.dataset.n === k); });
+  const show = () => { const o = (window.czRate || {})[bean], mine = myStars()[bean]; sum.replaceChildren(...(o ? [el('b', null, `★${avg(o)}`), el('span', null, `/10（${o.n}件）`)] : [])); op.textContent = mine ? '点数を変える' : '点数をつける'; m.textContent = mine ? `あなたの評価：${mine}点` : ''; };
+  op.onclick = () => { row.hidden = false; op.hidden = true; draw(myStars()[bean] || 0); };
+  for (let i = 1; i <= 10; i++) { const b = el('button', null, String(i)); b.type = 'button'; b.dataset.n = i; b.setAttribute('aria-label', i + '点'); b.onclick = () => { n = i; draw(i); m.textContent = `${i}点：${SW(i)}`; go.hidden = false; }; row.append(b); }
   go.onclick = async () => {
-    go.disabled = true; m.textContent = '送信中…';
-    try { const ref = await postDoc('reviews', { bean, beanName: name.slice(0, 80), name: myName() || '名無しさん', stars: n, text: STAR, at: serverTimestamp() }); setMyStar(bean, n); await Rate.load(true).catch(() => {}); show(); award(ref, { kind: 'review', star: true, name: myName() || '名無しさん', shop }); }
+    go.disabled = true; m.textContent = '送信中…'; const first = !myStars()[bean];
+    try { const ref = await postDoc('reviews', { bean, beanName: name.slice(0, 80), name: myName() || '名無しさん', stars: starsFor(n), text: onlyPt(n), at: serverTimestamp() }); setMyStar(bean, n); await Rate.load(true).catch(() => {}); row.hidden = go.hidden = true; op.hidden = false; show(); if (first) award(ref, { kind: 'review', star: true, name: myName() || '名無しさん', shop }); }
     catch (e) { m.textContent = errMsg(e); }
     go.disabled = false;
   };
-  w.append(sum, row, m, go); show(); if (!window.czRate) Rate.load().then(show).catch(() => {});
+  w.append(sum, op, row, m, go); show(); if (!window.czRate) Rate.load().then(show).catch(() => {});
   return w;
 }
+/* 買った値段を足す（reviews に「p-豆の番号」で保存。点数には数えない） */
+function priceAdd(key, name, done) {
+  const w = el('div', 'pa'), op = el('button', 'cop', '買った値段を足す'), f = el('form', 'paf'), m = el('p', 'cmsg'); op.type = 'button'; f.hidden = true; m.setAttribute('role', 'status');
+  const inp = (t, ph, mx) => { const l = el('label', null, t), i = el('input'); i.type = 'text'; i.inputMode = 'numeric'; i.maxLength = mx; i.placeholder = ph; i.autocomplete = 'off'; l.append(i); f.append(l); return i; };
+  const y = inp('金額（円・税込）', '例：890', 7), g = inp('容量（g）', '例：200', 5), go = el('button', 'btn cgo', '値段を送る'); f.append(go);
+  op.onclick = () => { f.hidden = false; op.hidden = true; y.focus(); };
+  f.onsubmit = async ev => { ev.preventDefault(); const a = digits(y.value), b = digits(g.value), er = !a || !b ? '金額と容量を両方入れてください。' : priceErr(a, b); if (er) return m.textContent = er;
+    go.disabled = true; m.textContent = '送信中…';
+    try { await postDoc('reviews', { bean: 'p-' + key, beanName: name.slice(0, 80), name: myName() || '名無しさん', stars: 3, text: `【値段】${a}円 ${b}g`, at: serverTimestamp() }); await Rate.load(true).catch(() => {}); f.hidden = true; op.hidden = false; f.reset(); m.textContent = '値段を足しました。ありがとうございます！'; done(); } catch (e) { m.textContent = errMsg(e); }
+    go.disabled = false; };
+  w.append(op, f, m); return w;
+}
+const upr = $('.upr[data-price]');
+if (upr) (async () => {
+  const k = upr.dataset.price, nm = ($('.vd') || { dataset: {} }).dataset.name || '', ul = el('ul'), h = el('h3', null, 'みんなが買った値段'); let M = [];
+  const show = () => { const A = [...((window.czPrice || {})[k] || []).map(x => ({ p: x.p, t: Date.parse(x.at) || 0 })), ...M].sort((a, b) => b.t - a.t).slice(0, 5); h.hidden = ul.hidden = !A.length; ul.replaceChildren(...A.map(x => { const li = el('li', null, priceText(x.p)); if (x.t) li.append(el('span', null, new Date(x.t).toLocaleDateString('ja-JP'))); return li; })); };
+  upr.append(h, ul, priceAdd(k, nm, show)); show();
+  await Promise.allSettled([Rate.load(), getDocs(query(collection(db, 'beans'), where('match', '==', k), limit(30))).then(s => { M = s.docs.map(d => d.data()).filter(c => priceOf(c.price).yen).map(c => ({ p: c.price, t: ((c.at && c.at.seconds) || 0) * 1000 })); })]); show();
+})();
 const vd = $('.vd[data-rate]');
-const myStars = () => { try { return JSON.parse(localStorage.getItem('czStar') || '{}') || {}; } catch (e) { return {}; } };
+/* 自分がつけた点数。前の星5つの記録は2倍にして引き継ぐ */
+const myStars = () => { const g = k => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } }; const o = g('czStar'), r = {}; for (const k in o) r[k] = Math.min(10, o[k] * 2); return Object.assign(r, g('czPoint')); };
 if (appCheck) window.czTok = () => timeout(getToken(appCheck), 15000, '確認').then(r => r.token);
-const setMyStar = (b, n) => { if (SLUG.test(b) && window.czStamp) window.czStamp(b); const o = myStars(); o[b] = n; try { localStorage.setItem('czStar', JSON.stringify(o)); } catch (e) {} };
+const setMyStar = (b, n) => { if (SLUG.test(b) && window.czStamp) window.czStamp(b); const o = myStars(); o[b] = n; try { localStorage.setItem('czPoint', JSON.stringify(o)); } catch (e) {} };
 const drawVerdict = R => {
   if (!vd) return; const p = $('.vds', vd), b = vd.dataset.rate;
   if (!R) p.textContent = '評価を読み込めませんでした。';
   else if (!R.length) p.replaceChildren(el('b', 'non', '評価はまだありません'));
-  else { const a = R.reduce((s, r) => s + r.stars, 0) / R.length; p.replaceChildren(el('b', null, a.toFixed(1)), el('span', 'vst', stars(Math.max(1, Math.floor(a + 0.4)))), el('span', null, `${R.length}人が評価`)); if (R.length >= 3 && a >= 4) p.append(el('em', null, '飲んだ人のおすすめ')); }
-  const mine = myStars()[b]; if (mine) { $('.vdq', vd).textContent = 'あなたの評価'; vd.querySelectorAll('.vdb button').forEach(x => { x.disabled = true; x.classList.toggle('on', +x.dataset.n <= mine); }); $('.vdgo', vd).hidden = true; $('.vdm', vd).textContent = ['', '好みではなかった', 'いまひとつ', 'ふつう', 'おいしい', 'とてもおいしい'][mine]; }
+  else { const Q = latestOnly(R), a = Q.reduce((s, r) => s + scoreOf(r), 0) / Q.length; p.replaceChildren(el('b', null, a.toFixed(1)), el('span', null, '/ 10点'), el('span', null, `${Q.length}人が評価`)); if (Q.length >= 3 && a >= 8) p.append(el('em', null, '飲んだ人のおすすめ')); }
+  const mine = myStars()[b]; if (mine) { $('.vdq', vd).textContent = 'あなたの評価（押すと変えられます）'; vd.querySelectorAll('.vdb button').forEach(x => x.classList.toggle('on', +x.dataset.n === mine)); $('.vdgo', vd).hidden = true; $('.vdm', vd).textContent = `${mine}点：${SW(mine)}`; }
 };
 const box = $('#reviews');
 if (box) {
@@ -531,20 +568,20 @@ if (box) {
       drawVerdict(R); const T = R.filter(hasText);
       list.replaceChildren(...(T.length ? T.map(r => reviewItem(r)) : [el('li', 'note', 'まだ口コミはありません。最初の口コミを書いてみませんか？')]));
       noRv = !T.length; pio.hidden = !noRv || RANK_OFF; prev(); fillChips(list);
-      if (R.length) { const av = R.reduce((s, r) => s + r.stars, 0) / R.length; sum.textContent = `★${av.toFixed(1)}（評価${R.length}件・口コミ${T.length}件）`; } else sum.textContent = '';
+      if (R.length) { const Q = latestOnly(R), av = Q.reduce((s, r) => s + scoreOf(r), 0) / Q.length; sum.textContent = `${av.toFixed(1)} / 10点（評価${Q.length}件・口コミ${T.length}件）`; } else sum.textContent = '';
     } catch (e) { drawVerdict(null); list.replaceChildren(el('li', 'note', '口コミを読み込めませんでした。')); }
   }
   if (vd) {
-    let n = 0; const go = $('.vdgo', vd), vm = $('.vdm', vd), W = ['', '好みではなかった', 'いまひとつ', 'ふつう', 'おいしい', 'とてもおいしい'];
-    vd.querySelectorAll('.vdb button').forEach(b => b.onclick = () => { n = +b.dataset.n; vd.querySelectorAll('.vdb button').forEach(x => { x.classList.toggle('on', +x.dataset.n <= n); x.setAttribute('aria-pressed', +x.dataset.n === n); }); vm.textContent = W[n]; go.hidden = false; });
+    let n = 0; const go = $('.vdgo', vd), vm = $('.vdm', vd);
+    vd.querySelectorAll('.vdb button').forEach(b => b.onclick = () => { n = +b.dataset.n; vd.querySelectorAll('.vdb button').forEach(x => { x.classList.toggle('on', +x.dataset.n === n); x.setAttribute('aria-pressed', +x.dataset.n === n); }); vm.textContent = `${n}点：${SW(n)}`; go.hidden = false; });
     go.onclick = async () => {
       if (!n) return;
-      go.disabled = true; vm.textContent = '送信中…';
+      go.disabled = true; vm.textContent = '送信中…'; const first = !myStars()[bean];
       try {
-        const ref = await postDoc('reviews', { bean, beanName, name: myName() || '名無しさん', stars: n, text: STAR, at: serverTimestamp() }); mark(); setMyStar(bean, n); go.hidden = true;
+        const ref = await postDoc('reviews', { bean, beanName, name: myName() || '名無しさん', stars: starsFor(n), text: onlyPt(n), at: serverTimestamp() }); mark(); setMyStar(bean, n); go.hidden = true;
         await load(); Rate.load(true).catch(() => {});
         let shop = ''; try { const h = (await catalog()).find(c => c.s === bean); if (h) shop = h.b; } catch (e) {}
-        award(ref, { kind: 'review', star: true, name: myName() || '名無しさん', shop, bean });
+        if (first) award(ref, { kind: 'review', star: true, name: myName() || '名無しさん', shop, bean });
       } catch (e) { vm.textContent = errMsg(e); }
       go.disabled = false;
     };
@@ -552,12 +589,12 @@ if (box) {
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
     const name = form.nm.value.trim().slice(0, 20), text = form.tx.value.trim(), st = +form.st.value;
-    if (!st) return msg.textContent = '★の数を選んでください。';
+    if (!st) return msg.textContent = '点数を選んでください。';
     if (text.length < 5) return msg.textContent = '口コミは5文字以上で書いてください。';
-    if (text.length > 500) return msg.textContent = '口コミは500文字以内で書いてください。';
+    if (text.length > 490) return msg.textContent = '口コミは490文字以内で書いてください。';
     if (bad(text) || bad(name)) return msg.textContent = 'URLや一部の言葉は書き込めません。';
     if (wait()) return msg.textContent = '続けての投稿は30秒ほど待ってからお願いします。';
-    const doc = { bean, beanName, name: name || '名無しさん', stars: st, text, at: serverTimestamp() };
+    const doc = { bean, beanName, name: name || '名無しさん', stars: starsFor(st), text: `【${st}点】${text}`, at: serverTimestamp() };
     const p = ph.get(); if (p.length) doc.photos = p;
     if (name) store.set('czName', name);
     const btn = $('button[type=submit]', form); btn.disabled = true; msg.textContent = '送信中…';
@@ -739,14 +776,14 @@ const pw = $('[data-photo]');
 if (pw) (async () => {
   if (window.czPhotoP && await window.czPhotoP) return;   /* photo.js が出せていれば何もしない */
   /* 前回の結果をすぐ出す → 届いた分から入れかえる → だめなら「もう一度」を出す。通信が遅くても欄ごと消えないようにする */
-  const KEY = 'czPhoto1', grid = $('.grid', pw), secs = o => (o && o.at && o.at.seconds) || 0;
+  const KEY = 'czPhoto2', grid = $('.grid', pw), secs = o => (o && o.at && o.at.seconds) || 0;
   let B = null, V = null, L = [], shown = '';
   const draw = G => {
     const sig = JSON.stringify(G.map(x => [x.k, x.a, x.c, x.img.length])); if (sig === shown) return; shown = sig;
     grid.replaceChildren(...G.map(x => {
       const a = el('a', 'card'); a.href = ROOT + x.u; a.dataset.rt = 1;
       const im = el('img', 'th'); im.src = x.img; im.alt = x.n + 'の写真'; const cb = el('span', 'cb'); cb.append(el('strong', null, x.n));
-      if (x.c) { const s = el('span', 'crt'); s.append(el('b', null, `★${x.a}`), el('span', null, `（${x.c}件）`)); cb.append(s); }
+      if (x.c) { const s = el('span', 'crt'); s.append(el('b', null, `★${x.a}`), el('span', null, `/10（${x.c}件）`)); cb.append(s); }
       cb.append(el('span', 'sh', x.b)); if (x.r) cb.append(el('span', 'mt', x.r)); a.append(im, cb); return a;
     }));
   };
@@ -756,7 +793,7 @@ if (pw) (async () => {
     (V || []).forEach(d => { const c = L.find(x => x.s === d.id); if (c && okPhoto(d.thumb)) I.push({ k: c.s, u: 'beans/' + c.s + '.html', img: d.thumb, n: c.n, b: c.b, r: GW[c.w] || '', t: secs(d) }); });
     (B || []).forEach(c => { const f = photosOf(c)[0]; if (f && !c.match && c.name) I.push({ k: 'u-' + c.id, u: 'community.html#b-' + c.id, img: f, n: c.name, b: c.shop, r: roastOf(c), t: secs(c) }); });
     /* 星の低い豆は出さない。星の高い順、同じなら新しい順 */
-    return I.filter(x => !Z[x.k] || Z[x.k].s / Z[x.k].n >= 3).sort((a, b) => ((Z[b.k] || {}).w || 3.5) - ((Z[a.k] || {}).w || 3.5) || b.t - a.t).slice(0, 8).map(x => { const o = Z[x.k]; return { ...x, a: o ? avg(o) : '', c: o ? o.n : 0 }; });
+    return I.filter(x => !Z[x.k] || Z[x.k].s / Z[x.k].n >= 6).sort((a, b) => ((Z[b.k] || {}).w || 7) - ((Z[a.k] || {}).w || 7) || b.t - a.t).slice(0, 8).map(x => { const o = Z[x.k]; return { ...x, a: o ? avg(o) : '', c: o ? o.n : 0 }; });
   };
   let old = []; try { old = (JSON.parse(localStorage.getItem(KEY) || '[]') || []).filter(x => x && okPhoto(x.img) && /^(beans|community)[\w\/.#-]+$/.test(x.u)); } catch (e) {}
   if (old.length) draw(old);
@@ -782,7 +819,9 @@ function beanCard(c) {
   if (tv.length) { const bs = el('div', 'bars'); tv.forEach(x => bs.append(barEl(x[0], x[1]))); a.append(bs); } else a.append(el('span', 'mt', '味の評価：不明'));
   if (flavorOf(c)) a.append(el('p', 'mt', flavorOf(c)));
   if (c.id) a.append(cardStars(c.id, c.name, c.shop));
-  const mt = el('span', 'mt', [c.area && c.area, c.price, when(c.at) && when(c.at) + '登録', c.by && c.by + 'さん'].filter(Boolean).join('・')); mt.append(slot(c.uid)); a.append(mt);
+  const pr = el('p', 'cpr'), prs = () => { const q = c.id && ((window.czPrice || {})[c.id] || [])[0]; pr.textContent = q ? priceText(q.p) : c.price ? priceText(c.price) : ''; pr.hidden = !pr.textContent; }; prs(); a.append(pr);
+  if (c.id && !priceOf(c.price).per) { const pa = priceAdd(c.id, c.name, prs); a.append(pa); const hide = () => { if (((window.czPrice || {})[c.id] || []).length) $('.cop', pa).textContent = '新しい値段を足す'; prs(); }; Rate.load().then(hide).catch(() => {}); }
+  const mt = el('span', 'mt', [c.area && c.area, when(c.at) && when(c.at) + '登録', c.by && c.by + 'さん'].filter(Boolean).join('・')); mt.append(slot(c.uid)); a.append(mt);
   return a;
 }
 const lb = $('#latestBeans');
@@ -805,6 +844,9 @@ if (cb) {
   if (myName() && form.by) form.by.value = myName();
   const mini = el('div', 'mycard mini'); form.prepend(mini); myCard(mini);
   ptPreview(form, 'bean');
+  const ygm = $('.ygn', form), yg0 = ygm.textContent;
+  const ygn = () => { const y = digits(form.yen.value), g = digits(form.gram.value); ygm.textContent = y && g >= 10 ? `100gあたり${Math.round(y / g * 100).toLocaleString()}円です。` : !y ? yg0 : '容量も入れると、100gあたりの値段が出ます。'; };
+  form.yen.oninput = form.gram.oninput = ygn; form.addEventListener('reset', () => setTimeout(ygn));
   shopPicker(form);
   function setMatch(c) {
     mbox.replaceChildren(); matchSlug = '';
@@ -823,7 +865,7 @@ if (cb) {
       const r = await readBag(data, t => ai_st.textContent = t, L.length ? catPrompt(L) : '');
       if (r.coffee === false) { ai_st.textContent = 'コーヒー豆の袋が見つかりませんでした。文字がはっきり写った写真を選ぶか、手で入力してください。'; return; }
       const put = (k, v, max) => { if (v != null && String(v).trim() && !bad(String(v))) form[k].value = String(v).trim().slice(0, max); };
-      if (!preset) { put('shop', r.shop, 40); put('name', r.name, 60); } put('origin', r.origin, 60); put('flavor', r.flavor, 200); put('price', r.price, 30);
+      if (!preset) { put('shop', r.shop, 40); put('name', r.name, 60); } put('origin', r.origin, 60); put('flavor', r.flavor, 200); if (digits(r.yen)) form.yen.value = digits(r.yen); if (digits(r.gram)) form.gram.value = digits(r.gram); ygn();
       form.roast.value = GW[+r.roast] ? String(+r.roast) : '0';
       form.A.value = String(lv(r.A)); form.B.value = String(lv(r.B)); form.K.value = String(lv(r.K));
       coverIdx = Number.isInteger(+r.cover) && +r.cover >= 0 && +r.cover < data.length ? +r.cover : -1;
@@ -854,12 +896,13 @@ if (cb) {
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
     const v = k => form[k].value.trim();
-    const d = { shop: v('shop').slice(0, 40), name: v('name').slice(0, 60), origin: v('origin').slice(0, 60), flavor: v('flavor').slice(0, 200), price: v('price').slice(0, 30), by: (v('by') || '名無し').slice(0, 20), at: serverTimestamp() };
+    const d = { shop: v('shop').slice(0, 40), name: v('name').slice(0, 60), origin: v('origin').slice(0, 60), flavor: v('flavor').slice(0, 200), price: [digits(v('yen')) ? digits(v('yen')) + '円' : '', digits(v('gram')) ? digits(v('gram')) + 'g' : ''].filter(Boolean).join(' '), by: (v('by') || '名無し').slice(0, 20), at: serverTimestamp() };
     for (const k of ['roast', 'A', 'B', 'K']) { const n = +v(k); if (n) d[k] = n; }
     if (d.roast) { const [a, b] = packRoast(d.roast, d.flavor.slice(0, 190)); d.roast = a; d.flavor = b; }
     if (matchSlug) d.match = matchSlug;
     if (!d.shop || !d.name) return msg.textContent = 'お店と豆の名前を入れてください。';
     if ([d.shop, d.name, d.origin, d.flavor, d.price, d.by].some(bad)) return msg.textContent = 'URLや一部の言葉は書き込めません。';
+    const pe = priceErr(digits(v('yen')), digits(v('gram'))); if (pe) return msg.textContent = pe;
     if (wait()) return msg.textContent = '続けての投稿は30秒ほど待ってからお願いします。';
     const p = ph.get(); if (p.length) d.photos = p;
     if (form.dataset.area) d.area = form.dataset.area.slice(0, 40);
@@ -868,7 +911,7 @@ if (cb) {
     const coverSrc = matchSlug && coverIdx >= 0 ? (d.photos || [])[coverIdx] : null, coverFor = matchSlug;
     const st = +form.st.value || 0;
     try { const ref = await postDoc('beans', d); let gotCover = false; if (matchSlug && window.czStamp) window.czStamp(matchSlug);
-      if (st) { const rb = matchSlug || 'u-' + ref.id; try { await postDoc('reviews', { bean: rb, beanName: d.name, name: d.by === '名無し' ? '名無しさん' : d.by, stars: st, text: STAR, at: serverTimestamp() }); setMyStar(rb, st); await Rate.load(true).catch(() => {}); } catch (e) {} }
+      if (st) { const rb = matchSlug || 'u-' + ref.id; try { await postDoc('reviews', { bean: rb, beanName: d.name, name: d.by === '名無し' ? '名無しさん' : d.by, stars: starsFor(st), text: onlyPt(st), at: serverTimestamp() }); setMyStar(rb, st); await Rate.load(true).catch(() => {}); } catch (e) {} }
       if (coverSrc) { try { const t = await thumbOf(coverSrc); await setDoc(fdoc(db, 'covers', coverFor), { thumb: t, at: serverTimestamp() }); gotCover = true; } catch (e) {} }
       award(ref, { kind: 'bean', name: d.by, shop: d.shop, bean: coverFor || '', photo: !!(d.photos && d.photos.length), cover: gotCover });
       mark(); form.reset(); ph.reset(); setMatch(null); coverIdx = -1; preset = null; if (myName()) form.by.value = myName(); if (coverFor) { msg.replaceChildren(el('span', null, '登録しました。ありがとうございます！ '), Object.assign(el('a', null, 'その豆のページで見る'), { href: ROOT + 'beans/' + coverFor + '.html' })); } else msg.textContent = '登録しました。ありがとうございます！'; load(); }
