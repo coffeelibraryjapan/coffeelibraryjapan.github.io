@@ -493,7 +493,8 @@ function cardStars(id, name, shop) {
 }
 const vd = $('.vd[data-rate]');
 const myStars = () => { try { return JSON.parse(localStorage.getItem('czStar') || '{}') || {}; } catch (e) { return {}; } };
-const setMyStar = (b, n) => { const o = myStars(); o[b] = n; try { localStorage.setItem('czStar', JSON.stringify(o)); } catch (e) {} };
+if (appCheck) window.czTok = () => timeout(getToken(appCheck), 15000, '確認').then(r => r.token);
+const setMyStar = (b, n) => { if (SLUG.test(b) && window.czStamp) window.czStamp(b); const o = myStars(); o[b] = n; try { localStorage.setItem('czStar', JSON.stringify(o)); } catch (e) {} };
 const drawVerdict = R => {
   if (!vd) return; const p = $('.vds', vd), b = vd.dataset.rate;
   if (!R) p.textContent = '評価を読み込めませんでした。';
@@ -866,7 +867,7 @@ if (cb) {
     const btn = $('button[type=submit]', form); btn.disabled = true; msg.textContent = '送信中…';
     const coverSrc = matchSlug && coverIdx >= 0 ? (d.photos || [])[coverIdx] : null, coverFor = matchSlug;
     const st = +form.st.value || 0;
-    try { const ref = await postDoc('beans', d); let gotCover = false;
+    try { const ref = await postDoc('beans', d); let gotCover = false; if (matchSlug && window.czStamp) window.czStamp(matchSlug);
       if (st) { const rb = matchSlug || 'u-' + ref.id; try { await postDoc('reviews', { bean: rb, beanName: d.name, name: d.by === '名無し' ? '名無しさん' : d.by, stars: st, text: STAR, at: serverTimestamp() }); setMyStar(rb, st); await Rate.load(true).catch(() => {}); } catch (e) {} }
       if (coverSrc) { try { const t = await thumbOf(coverSrc); await setDoc(fdoc(db, 'covers', coverFor), { thumb: t, at: serverTimestamp() }); gotCover = true; } catch (e) {} }
       award(ref, { kind: 'bean', name: d.by, shop: d.shop, bean: coverFor || '', photo: !!(d.photos && d.photos.length), cover: gotCover });

@@ -52,13 +52,19 @@
   var KEY='czStamps',mem={d:{},w:{}};
   var load=function(){try{var x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&typeof x==='object')return{d:x.d||{},w:x.w||{}}}catch(e){}return mem};
   var save=function(x){mem=x;try{localStorage.setItem(KEY,JSON.stringify(x));return true}catch(e){return false}};
-  var toggle=function(s,k){var x=load();if(x[k][s])delete x[k][s];else{x[k][s]=Date.now();if(k==='d')delete x.w[s];ev(k==='d'?'stamp_drunk':'stamp_want',{bean:s})}save(x);return x};
+  /* 自分で消したスタンプは覚えておき、投稿からの自動スタンプで戻さない */
+  var jget=function(k,f){try{return JSON.parse(localStorage.getItem(k)||'null')||f}catch(e){return f}},jset=function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+  var SLG=/^[a-z]+-\d{3}$/;
+  var auto=function(A){var x=load(),no=jget('czUn',{}),n=0;A.forEach(function(s){if(SLG.test(s)&&!x.d[s]&&!no[s]){x.d[s]=Date.now();delete x.w[s];n++}});if(n)save(x);return n};
+  auto(Object.keys(jget('czStar',{})));
+  window.czStamp=function(s){var no=jget('czUn',{});delete no[s];jset('czUn',no);if(auto([s]))document.dispatchEvent(new Event('czstamp'))};
+  var toggle=function(s,k){var x=load();if(k==='d'){var no=jget('czUn',{});if(x.d[s])no[s]=1;else delete no[s];jset('czUn',no)}if(x[k][s])delete x[k][s];else{x[k][s]=Date.now();if(k==='d')delete x.w[s];ev(k==='d'?'stamp_drunk':'stamp_want',{bean:s})}save(x);return x};
   var nD=function(){return Object.keys(load().d).length};
-  $$('[data-zn]').forEach(function(b){b.textContent=nD()});
+  $$('[data-zn]').forEach(function(b){b.textContent=nD()+(jget('czMine',{}).E||[]).length});
   var st=$('.stamp');
   if(st){var sl=st.dataset.slug,pm=$('p',st);
     var paint=function(){var x=load();$$('button',st).forEach(function(b){b.setAttribute('aria-pressed',!!x[b.dataset.k][sl])})};
-    paint();st.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var x=toggle(sl,b.dataset.k);paint();
+    paint();document.addEventListener('czstamp',paint);st.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var x=toggle(sl,b.dataset.k);paint();
       if(x.d[sl])pm.innerHTML='図鑑が'+nD()+'種類になりました。<a href="#reviews">感想を書く</a>　<a href="'+ROOT+'zukan.html">図鑑帳を見る</a>';
       else if(x.w[sl])pm.innerHTML='飲みたい豆に入れました。<a href="'+ROOT+'zukan.html">図鑑帳を見る</a>';
       else pm.textContent='記録を外しました。'});
@@ -69,14 +75,29 @@
   if(zl){var mode='all',T=[[0,'これから始める人'],[1,'はじめの一杯'],[5,'豆のたまご'],[15,'カップの常連'],[30,'味の旅人'],[60,'豆の博士'],[120,'図鑑の番人'],[300,'図鑑の主'],[835,'完全制覇']];
     beans().then(function(L){
       var B=[];L.forEach(function(c){var g=B.filter(function(x){return x.b===c.b})[0];if(!g)B.push(g={b:c.b,L:[]});g.L.push(c)});
-      var head=function(){var x=load(),n=L.filter(function(c){return x.d[c.s]}).length,i=0;T.forEach(function(t,k){if(n>=t[0])i=k});
-        $('#zn').textContent=n;$('#zt').textContent=T[i][1];$('#zfill').style.height=Math.max(n?4:0,n/L.length*100)+'%';
-        $('#znext').textContent=T[i+1]?'あと'+(T[i+1][0]-n)+'種類で「'+T[i+1][1]+'」':'すべての豆を飲みました。';return n};
-      var cell=function(c,x){return '<li class="'+(x.d[c.s]?'on':'')+(x.w[c.s]?' want':'')+'"><button type="button" data-s="'+c.s+'" aria-pressed="'+!!x.d[c.s]+'" aria-label="'+esc(c.n)+'を飲んだ">'+bag(c)+'<small>'+pad(c.i)+'</small></button><a href="'+ROOT+'beans/'+c.s+'.html">'+esc(c.n)+'</a></li>'};
-      var draw=function(){var x=load(),h=B.map(function(g,gi){var A=g.L.filter(function(c){return mode==='all'||x[mode][c.s]});if(!A.length)return '';var n=g.L.filter(function(c){return x.d[c.s]}).length;
+      /* 投稿した豆（M.E＝図鑑にない豆、M.P＝自分で撮った写真） */
+      var M=jget('czMine',{}),okp=function(p){return typeof p==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p)};M.E=M.E||[];M.P=M.P||{};
+      var mine=function(){if(!M.E.length)return '';return '<details class="zg zmine" open><summary><strong>自分で登録した豆</strong><span></span><em>'+M.E.length+'種類</em></summary><ul class="zc">'+M.E.map(function(c){return '<li class="on"><a class="zph" href="'+ROOT+'community.html#b-'+esc(c.id)+'">'+(okp(c.p)?'<img class="bag real" src="'+c.p+'" alt="">':'<span class="bag nop"></span>')+esc(c.n)+'</a></li>'}).join('')+'</ul></details>'};
+      var head=function(){var x=load(),q=L.filter(function(c){return x.d[c.s]}).length,n=q+M.E.length,i=0;T.forEach(function(t,k){if(n>=t[0])i=k});
+        $('#zn').textContent=q;var ze=$('#zextra');ze.hidden=!M.E.length;ze.textContent='＋ 自分で登録した豆 '+M.E.length+'種類';$('#zt').textContent=T[i][1];$('#zfill').style.height=Math.max(n?4:0,n/L.length*100)+'%';
+        $('#znext').textContent=T[i+1]?'あと'+(T[i+1][0]-n)+'種類で「'+T[i+1][1]+'」':'すべての豆を飲みました。';return q};
+      var cell=function(c,x){return '<li class="'+(x.d[c.s]?'on':'')+(x.w[c.s]?' want':'')+'"><button type="button" data-s="'+c.s+'" aria-pressed="'+!!x.d[c.s]+'" aria-label="'+esc(c.n)+'を飲んだ">'+(okp(M.P[c.s])?'<img class="bag real" src="'+M.P[c.s]+'" alt="">':bag(c))+'<small>'+pad(c.i)+'</small></button><a href="'+ROOT+'beans/'+c.s+'.html">'+esc(c.n)+'</a></li>'};
+      var draw=function(){var x=load(),has=function(g){return g.L.some(function(c){return x.d[c.s]})?0:1},h=(mode==='w'?'':mine())+B.map(function(g,gi){return [g,gi]}).sort(function(a,b){return has(a[0])-has(b[0])||a[1]-b[1]}).map(function(y){var g=y[0],gi=y[1];var A=g.L.filter(function(c){return mode==='all'||x[mode][c.s]});if(!A.length)return '';var n=g.L.filter(function(c){return x.d[c.s]}).length;
           return '<details class="zg" data-g="'+gi+'"'+(mode!=='all'||n||gi===0?' open':'')+'><summary><strong>'+esc(g.b)+'</strong><span class="zp"><i style="width:'+(n/g.L.length*100)+'%"></i></span><em>'+n+' / '+g.L.length+'</em></summary><ul class="zc">'+A.map(function(c){return cell(c,x)}).join('')+'</ul></details>'}).join('');
         zl.innerHTML=h||'<p class="empty">'+(mode==='d'?'まだスタンプがありません。「すべて」から、飲んだことのある豆を押してみてください。':'まだありません。豆のページで「飲みたい」を押すと、ここに並びます。')+'</p>';head()};
       draw();
+      /* 自分の投稿を読みにいって、飲んだ印をつける */
+      (function(){var C=window.FB||{},me=localStorage.getItem('czUid')||'',zs=$('#zsync');if(!C.projectId||!/^[A-Za-z0-9]{16,32}$/.test(me)){zs.textContent='';return}
+        var V=function(v){return !v?'':'integerValue' in v?+v.integerValue:v.arrayValue?(v.arrayValue.values||[]).map(V):v.stringValue||''};
+        var ask=function(c,f,h){return fetch('https://firestore.googleapis.com/v1/projects/'+C.projectId+'/databases/(default)/documents:runQuery?key='+encodeURIComponent(C.apiKey||''),{method:'POST',headers:h||{},body:JSON.stringify({structuredQuery:{from:[{collectionId:c}],select:{fields:f.map(function(x){return{fieldPath:x}})},where:f.ids?{fieldFilter:{field:{fieldPath:'__name__'},op:'IN',value:{arrayValue:{values:f.ids.map(function(i){return{referenceValue:'projects/'+C.projectId+'/databases/(default)/documents/covers/'+i}})}}}}:{fieldFilter:{field:{fieldPath:'uid'},op:'EQUAL',value:{stringValue:me}}},limit:300}})}).then(function(r){if(!r.ok){if(!h&&window.czTok)return window.czTok().then(function(t){return ask(c,f,{'X-Firebase-AppCheck':t})});throw new Error(r.status)}return r.json()}).then(function(J){return J.filter?J.filter(function(d){return d.document||d._id}).map(function(d){if(d._id)return d;var o={_id:d.document.name.split('/').pop()},F=d.document.fields||{};for(var k in F)o[k]=V(F[k]);return o}):[]})};
+        var mini=function(p){return new Promise(function(ok){var i=new Image();i.onerror=function(){ok('')};i.onload=function(){var s=Math.min(i.naturalWidth,i.naturalHeight),c=document.createElement('canvas');c.width=c.height=Math.min(220,s);c.getContext('2d').drawImage(i,(i.naturalWidth-s)/2,(i.naturalHeight-s)/2,s,s,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.72))};i.src=p})};
+        Promise.all([ask('beans',['shop','name','match','photos']),ask('reviews',['bean'])]).then(function(r){
+          var S=[],E=[],P={},W=[];r[1].forEach(function(x){if(SLG.test(x.bean))S.push(x.bean)});
+          r[0].forEach(function(c){var p=(c.photos||[]).filter(okp)[0];if(SLG.test(c.match||'')){S.push(c.match);if(p)W.push(mini(p).then(function(d){P[c.match]=d}));return}
+            if(!c.name||E.some(function(y){return y.n===c.name&&y.b===c.shop}))return;var y={id:c._id,n:c.name,b:c.shop,p:''};E.push(y);if(p)W.push(mini(p).then(function(d){y.p=d}))});
+          auto(S);M.E=E;draw();var d=Object.keys(load().d).filter(function(s){return SLG.test(s)}).slice(0,30),f=['thumb'];f.ids=d;
+          return Promise.all(W.concat(d.length?ask('covers',f).then(function(A){return Promise.all(A.filter(function(a){return okp(a.thumb)}).map(function(a){return mini(a.thumb).then(function(t){P[a._id]=t})}))}).catch(function(){}):[])).then(function(){M.P=P;jset('czMine',{E:M.E,P:P});draw();zs.textContent='投稿した豆と星をつけた豆は、自動で「飲んだ」になります。'})
+        }).catch(function(){zs.textContent='投稿した豆を読み込めませんでした。電波のよいところで開き直してください。'})})();
       zl.addEventListener('click',function(e){var b=e.target.closest('button[data-s]');if(!b)return;var x=toggle(b.dataset.s,'d'),li=b.parentNode,on=!!x.d[b.dataset.s];li.className=on?'on pop':'';b.setAttribute('aria-pressed',on);var d=b.closest('.zg'),g=B[+d.dataset.g],n=g.L.filter(function(c){return x.d[c.s]}).length;$('em',d).textContent=n+' / '+g.L.length;$('.zp i',d).style.width=(n/g.L.length*100)+'%';head()});
       $$('[data-z]').forEach(function(b){b.onclick=function(){mode=b.dataset.z;$$('[data-z]').forEach(function(y){y.setAttribute('aria-pressed',y===b)});draw()}});
       $('#zs').onclick=function(){var n=head(),a=document.createElement('a');a.href=share('コーヒー豆図鑑で'+n+'/'+L.length+'種類あつめました。称号は「'+$('#zt').textContent+'」','zukan.html');a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();ev('share',{method:'zukan'})};

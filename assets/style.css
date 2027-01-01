@@ -695,3 +695,5 @@ main>section.ptop{margin:20px 0 0;padding:0}.pth{display:flex;align-items:baseli
 @media(min-width:821px){main>section.ptop{margin-top:34px}.pth h2{font-size:22px}.ptop .grid{margin:0;padding:0 0 6px;gap:20px}.ptop .grid>.card{flex-basis:200px;width:200px}}
 
 .ptop .grid:has(>.btn){display:grid;justify-items:center;align-content:center;gap:12px}.ptop .grid>.btn{white-space:nowrap}
+
+.zc .bag.real{object-fit:cover;border-radius:0}.zc .zph{display:block;-webkit-line-clamp:none;overflow:visible}.zc .zph .bag{display:block;margin:0 auto 6px}.zc .bag.nop{background:var(--soft)}#zsync{text-align:center;min-height:1.7em}.zhead #zextra{color:var(--ink);font-weight:600}
